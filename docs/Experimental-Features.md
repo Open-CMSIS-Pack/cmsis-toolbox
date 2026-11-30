@@ -156,7 +156,7 @@ The *Manage Solution* dialog presents settings for the selected device and debug
 
 | Setting | Adapter registry | PDSC - Device | PDSC - Board | Selection rule |
 | --- | --- | --- | --- | --- |
-| Debug clock maximum | **(NEW)** Require an upper bound for the `clock` option `range`. | **(NEW)** `debugconfig/@clockMax` | **(NEW)** `debugProbe/@debugClockMax` | **(NEW)** Use the lowest known maximum. |
+| Debug clock maximum | **(NEW)** Require an upper bound for the `clock` option `range`. | **(NEW)** `debugconfig/@swdClockMax`, `debugconfig/@jtagClockMax` | **(NEW)** `debugProbe/@swdClockMax`, `debugProbe/@jtagClockMax` | **(NEW)** Use the lowest known maximum for the selected protocol. If its attribute is absent, that source contributes no limit. |
 | Debug clock default | `defaults.clock` | `debugconfig/@clock` | `debugProbe/@debugClock` | Use the rightmost applicable default. **(NEW)** Cap it at the effective maximum. |
 | Supported debug protocols | `protocol` option `values` | `debugport/jtag`, `debugport/swd` | `debugInterface/@connector` (hint only) | **(NEW)** Exclude if any source reports no support. If all are unknown, offer the protocol. |
 | Debug protocol default | `defaults.protocol` | `debugconfig/@default` | `debugProbe/@debugLink` (on-board probe) | Prefill the protocol from the available choices. |
