@@ -159,20 +159,20 @@ The *Manage Solution* dialog presents settings for the selected device and debug
 
 With the workspace as the current working directory:
 
-```text
-pyocd list [-p] --capabilities-yml --output .cmsis/debugger-caps.yml
+```sh
+pyocd list [-p] --capabilities --format yaml --output .cmsis/debugger-caps.yml
 ```
 
-The brackets indicate that `-p` (`--probes`) is optional; probe listing is already the default. The following additions to `pyocd list` are **(NEW)**:
+The brackets mark `-p` (`--probes`) as optional because probe listing is the default. The following additions to `pyocd list` are **(NEW)**:
 
 | Option | Category | Description |
 | --- | --- | --- |
-| `--capabilities` | list output | Human-readable capabilities for command-line debugger users. Available only with probe listing. |
-| `--capabilities-yml` | list output | Capabilities in the YAML format below. Available only with probe listing. |
+| `--capabilities` | list output | Show probe capabilities in human-readable form by default. Available only in probe listing mode. |
+| `--format yaml` | list options | Use the YAML format below. Available only with `--capabilities` in probe listing mode. |
 | `--probe <probe-filter>` | list options | **TBC:** Whether to add this filter to `list`, and whether filtering belongs in pyOCD or nearer the dialog. |
 | `-o, --output <path>` | list options | Write list output to the required file path. Relative paths resolve from the current working directory. |
 
-The two capabilities formats are alternatives. Output goes to standard output unless `--output` is supplied. pyOCD obtains capabilities without connecting to the target and may supplement probe responses with internal VID/PID mappings.
+Output goes to standard output unless `--output` is supplied. pyOCD obtains capabilities without connecting to the target and may supplement probe responses with internal VID/PID mappings.
 
 The file is a snapshot used solely to narrow dialog options. Initially, use the first entry matching the selected adapter if several probes match. Stickiness and explicit probe selection from the *Manage Solution* dialog may be reconsidered later.
 
@@ -188,25 +188,34 @@ The file is a snapshot used solely to narrow dialog options. Initially, use the 
 &nbsp;&nbsp;&nbsp; `debug:`       |  Optional   | Supported debug protocols.
 &nbsp;&nbsp;&nbsp; `trace:`       |  Optional   | Supported SWO encodings.
 
-Capability nodes under `debug:` and `trace:` can be empty or have a numeric value:
-
-| Representation | Meaning |
-| --- | --- |
-| Node omitted | Unsupported |
-| Empty node (`swd:`) | Supported; no probe maximum supplied |
-| Numeric value | Supported; maximum in the node's documented unit |
-
-With an empty node, the effective maximum comes from the adapter registry and applicable DFP/BSP constraints. If no usable snapshot is available, probe capabilities are unknown.
+The presence of a capability node indicates support. If the node has no maximum, the effective maximum comes from the adapter registry and applicable DFP/BSP constraints. If no usable snapshot is available, probe capabilities are unknown.
 
 `debug:`                          |             | Content
 :---------------------------------|:------------|:---------------------------------------
-`- jtag:`                         |  Optional   | JTAG support. Optional value: maximum debug clock (Hz).
-`- swd:`                          |  Optional   | SWD support. Optional value: maximum debug clock (Hz).
+`- jtag:`                         |  Optional   | Indicates JTAG support.
+&nbsp;&nbsp;&nbsp; `max-clock:`   |  Optional   | Maximum JTAG debug clock (Hz).
+`- swd:`                          |  Optional   | Indicates SWD support.
+&nbsp;&nbsp;&nbsp; `max-clock:`   |  Optional   | Maximum SWD debug clock (Hz).
 
 `trace:`                          |             | Content
 :---------------------------------|:------------|:---------------------------------------
-`- swo-uart:`                     |  Optional   | SWO UART/NRZ support. Optional value: maximum input symbol rate (baud).
-`- swo-manchester:`               |  Optional   | SWO Manchester support. Optional value: maximum input symbol rate (baud).
+`- swo-uart:`                     |  Optional   | Indicates SWO UART/NRZ support.
+&nbsp;&nbsp;&nbsp; `max-baudrate:` |  Optional   | Maximum SWO UART/NRZ input symbol rate (baud).
+`- swo-manchester:`               |  Optional   | Indicates SWO Manchester support.
+&nbsp;&nbsp;&nbsp; `max-baudrate:` |  Optional   | Maximum SWO Manchester input symbol rate (baud).
+
+```yaml
+debuggers:
+  - type: cmsisdap
+    uid: "12345678"
+    debug:
+      jtag:
+      swd:
+        max-clock: 8000000
+    trace:
+      swo-uart:
+        max-baudrate: 2000000
+```
 
 #### CMSIS-DAP Command Mapping
 
@@ -227,7 +236,7 @@ The four proposed `DAP_Info` queries would each return the probe's maximum witho
 
 | Setting | Adapter registry | `debugger-caps.yml` **(NEW)** | PDSC - Device | PDSC - Board | Selection rule |
 | --- | --- | --- | --- | --- | --- |
-| Debug clock maximum | `clock` option `range`; **(NEW)** its upper bound is required | `debug/jtag` or `debug/swd` maximum for the selected protocol | **(NEW)** `debugconfig/@clockMax` | **(NEW)** `debugProbe/@debugClockMax` | **(NEW)** Use the lowest known maximum. |
+| Debug clock maximum | `clock` option `range`; **(NEW)** its upper bound is required | `debug/jtag/max-clock` or `debug/swd/max-clock` for the selected protocol | **(NEW)** `debugconfig/@clockMax` | **(NEW)** `debugProbe/@debugClockMax` | **(NEW)** Use the lowest known maximum. |
 | Debug clock default | `defaults.clock` | — | `debugconfig/@clock` | `debugProbe/@debugClock` | Use the rightmost applicable default. **(NEW)** Cap it at the effective maximum. |
 | Supported debug protocols | `protocol` option `values` | `debug/jtag`, `debug/swd` | `debugport/jtag`, `debugport/swd` | `debugInterface/@connector` (hint only) | **(NEW)** Exclude if any source reports no support. If all are unknown, offer the protocol. |
 | Debug protocol default | `defaults.protocol` | — | `debugconfig/@default` | `debugProbe/@debugLink` (on-board probe) | Prefill the protocol from the available choices. |
@@ -240,11 +249,11 @@ Example: An effective SWD maximum of 8 MHz caps the `CMSIS-DAP@pyOCD` registry d
 | --- | --- | --- | --- | --- | --- |
 | Trace type | — | `trace/swo-uart` or `trace/swo-manchester` indicates SWO support. | `trace/serialwire`, `trace/traceport`, `trace/tracebuffer` | `debugInterface/@connector` (hint only) | **(NEW)** Exclude only types the probe rules out. Long term, also exclude types the device rules out. |
 | SWO encoding | — | `trace/swo-uart`, `trace/swo-manchester` | — | — | Initially offer UART/NRZ. **(NEW)** Exclude it if the probe rules it out. Long term, offer all encodings it does not rule out. |
-| SWO baud rate | Static probe range, if defined | Maximum input symbol rate for the selected encoding (baud) | **(NEW)** `trace/serialwire/@clockMax` (SWO pin symbol clock in Hz, shared by both encodings) | — | **(NEW)** Apply the lowest known maximum to the dialog's range. Select a rate the target prescaler can generate and the probe can capture; this may be lower. |
+| SWO baud rate | Static probe range, if defined | `trace/swo-uart/max-baudrate` or `trace/swo-manchester/max-baudrate` for the selected encoding (baud) | **(NEW)** `trace/serialwire/@baudrateMax` (maximum SWO output symbol rate at the device pin, in baud, shared by both encodings) | — | **(NEW)** Apply the lowest known maximum to the dialog's range. Select a rate the target prescaler can generate and the probe can capture; this may be lower. |
 
 **(NEW)** Treat SWO baud rates as a range in the dialog. If a source later lists discrete rates, filter that list by the same constraints.
 
-Specify `trace/serialwire/@clockMax` only when vendor data supports the limit for the pin configuration and load.
+Specify `trace/serialwire/@baudrateMax` only when vendor data supports the limit for the pin configuration and load.
 
 ### Remaining Design Questions for Debug Adapter Settings
 
