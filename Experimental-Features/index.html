@@ -108,6 +108,18 @@
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#zephyr-module-export">Zephyr Module Export</a>
     </li>
+    <li class="toctree-l2"><a class="reference internal" href="#debug-adapter-settings">Debug Adapter Settings</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#constraints">Constraints</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#debug-interface">Debug Interface</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#trace-capture-settings">Trace Capture Settings</a>
+    </li>
+    <li class="toctree-l3"><a class="reference internal" href="#remaining-design-questions-for-debug-adapter-settings">Remaining Design Questions for Debug Adapter Settings</a>
+    </li>
+        </ul>
+    </li>
     <li class="toctree-l2"><a class="reference internal" href="#trace">Trace</a>
         <ul>
     <li class="toctree-l3"><a class="reference internal" href="#trace-stream-channels">Trace Stream Channels</a>
@@ -421,6 +433,120 @@
 </ul>
 <p>The exported module can then be consumed by a Zephyr application by adding the module path to <code>ZEPHYR_EXTRA_MODULES</code> (or through a west manifest) and enabling the desired <code>CONFIG_...</code> symbols in <code>prj.conf</code>.</p>
 <p>Example: the <a href="https://github.com/brondani/cmsis-to-zephyr-concept/tree/main/ml_inference">cmsis-to-zephyr-concept <code>ml_inference</code> example</a> shows a minimal end-to-end flow: exporting a layer as a Zephyr module and consuming it from a Zephyr application.</p>
+<h2 id="debug-adapter-settings">Debug Adapter Settings</h2>
+<p>The <em>Manage Solution</em> dialog presents settings for the selected device and debug unit before target connection. <strong>(NEW)</strong> marks proposed behavior or interfaces not yet implemented.</p>
+<ul>
+<li><strong>(NEW)</strong> Hide a setting only when the capability sources rule it out. Unknown support does not hide it.</li>
+<li>Apply defaults only to unset fields. <strong>(NEW)</strong> On save, flag selections incompatible with the combined constraints without replacing them. Where to report them (dialog, log, or Problems view) remains open.</li>
+</ul>
+<h3 id="constraints">Constraints</h3>
+<ul>
+<li><strong>PDSC – Device:</strong> DFP <code>&lt;devices&gt;</code> elements supply capabilities and debug defaults. <strong>(NEW)</strong> Read PDSC constraints directly for the dialog; <code>*.cbuild-run.yml</code> is an output.</li>
+<li><strong>PDSC – Board:</strong> DFP/BSP <code>&lt;boards&gt;</code> elements describe connectors and on-board probes. <strong>(NEW)</strong> Using board constraints in the dialog is deferred beyond the first implementation.</li>
+<li><strong>Adapter registry:</strong> Start with debug unit family defaults and static ranges, which may exceed an individual unit's limits. <strong>(NEW)</strong> Narrow choices using PDSC data and <code>debugger:</code> selections in <code>*.csolution.yml</code>.</li>
+</ul>
+<h3 id="debug-interface">Debug Interface</h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Adapter registry</th>
+<th>PDSC - Device</th>
+<th>PDSC - Board</th>
+<th>Selection rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Debug clock maximum</td>
+<td><strong>(NEW)</strong> Require an upper bound for the <code>clock</code> option <code>range</code>.</td>
+<td><strong>(NEW)</strong> <code>debugconfig/@swdClockMax</code>, <code>debugconfig/@jtagClockMax</code></td>
+<td><strong>(NEW)</strong> <code>debugProbe/@swdClockMax</code>, <code>debugProbe/@jtagClockMax</code></td>
+<td><strong>(NEW)</strong> Use the lowest known maximum for the selected protocol. If its attribute is absent, that source contributes no limit.</td>
+</tr>
+<tr>
+<td>Debug clock default</td>
+<td><code>defaults.clock</code></td>
+<td><code>debugconfig/@clock</code></td>
+<td><code>debugProbe/@debugClock</code></td>
+<td>Use the rightmost applicable default. <strong>(NEW)</strong> Cap it at the effective maximum.</td>
+</tr>
+<tr>
+<td>Supported debug protocols</td>
+<td><code>protocol</code> option <code>values</code></td>
+<td><code>debugport/jtag</code>, <code>debugport/swd</code></td>
+<td><code>debugInterface/@connector</code> (hint only)</td>
+<td><strong>(NEW)</strong> Exclude if any source reports no support. If all are unknown, offer the protocol.</td>
+</tr>
+<tr>
+<td>Debug protocol default</td>
+<td><code>defaults.protocol</code></td>
+<td><code>debugconfig/@default</code></td>
+<td><code>debugProbe/@debugLink</code> (on-board probe)</td>
+<td>Prefill the protocol from the available choices.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="trace-capture-settings">Trace Capture Settings</h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Adapter registry</th>
+<th>PDSC - Device</th>
+<th>PDSC - Board</th>
+<th>Selection rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trace type</td>
+<td>Static capabilities, if defined</td>
+<td><code>trace/serialwire</code>, <code>trace/traceport</code>, <code>trace/tracebuffer</code></td>
+<td><code>debugInterface/@connector</code> (hint only)</td>
+<td><strong>(NEW)</strong> Initially exclude types the registry rules out. Long term, also exclude types the device rules out.</td>
+</tr>
+<tr>
+<td>SWO encoding</td>
+<td>Static encoding support, if defined</td>
+<td>—</td>
+<td>—</td>
+<td>Initially offer UART/NRZ where permitted by the static constraints.</td>
+</tr>
+<tr>
+<td>SWO baud rate</td>
+<td>Static probe range, if defined</td>
+<td><strong>(NEW)</strong> <code>trace/serialwire/@baudrateMax</code> (maximum SWO output symbol rate at the device pin, in baud, shared by both encodings)</td>
+<td>—</td>
+<td><strong>(NEW)</strong> Apply the lowest known maximum to the dialog's range. The target prescaler may require a lower rate.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>(NEW)</strong> Treat SWO baud rates as a range in the dialog. If a source later lists discrete rates, filter that list by the same constraints.</p>
+<p>Specify <code>trace/serialwire/@baudrateMax</code> only when vendor data supports the limit for the pin configuration and load.</p>
+<h3 id="remaining-design-questions-for-debug-adapter-settings">Remaining Design Questions for Debug Adapter Settings</h3>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Questions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Trace sources</td>
+<td>Does <em>Configure Trace Generation</em> need per-processor attributes for ETM, MTB, and ITM presence? For ITM, would a comparator count or an implementation level be more useful?</td>
+</tr>
+<tr>
+<td>Trace buffer</td>
+<td>How should the dialog distinguish buffers with and without an address range? Can one buffer have multiple ranges? Should those ranges map to PDSC <code>&lt;memory&gt;</code> elements?</td>
+</tr>
+<tr>
+<td>TPIU</td>
+<td>Can the same approach cover parallel trace width (<code>trace/traceport/@width</code>) and maximum clock, or do they need separate handling?</td>
+</tr>
+</tbody>
+</table>
 <h2 id="trace">Trace</h2>
 <p>Target execution data is captured through trace stream channels. The overall process has these steps:</p>
 <ol>
