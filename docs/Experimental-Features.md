@@ -139,6 +139,48 @@ The exported module can then be consumed by a Zephyr application by adding the m
 
 Example: the [cmsis-to-zephyr-concept `ml_inference` example](https://github.com/brondani/cmsis-to-zephyr-concept/tree/main/ml_inference) shows a minimal end-to-end flow: exporting a layer as a Zephyr module and consuming it from a Zephyr application.
 
+## Debug Adapter Settings
+
+The *Manage Solution* dialog presents settings for the selected device and debug unit before target connection. **(NEW)** marks proposed behavior or interfaces not yet implemented.
+
+- **(NEW)** Hide a setting only when the capability sources rule it out. Unknown support does not hide it.
+- Apply defaults only to unset fields. **(NEW)** On save, flag selections incompatible with the combined constraints without replacing them. Where to report them (dialog, log, or Problems view) remains open.
+
+### Constraints
+
+- **PDSC – Device:** DFP `<devices>` elements supply capabilities and debug defaults. **(NEW)** Read PDSC constraints directly for the dialog; `*.cbuild-run.yml` is an output.
+- **PDSC – Board:** DFP/BSP `<boards>` elements describe connectors and on-board probes. **(NEW)** Using board constraints in the dialog is deferred beyond the first implementation.
+- **Adapter registry:** Start with debug unit family defaults and static ranges, which may exceed an individual unit's limits. **(NEW)** Narrow choices using PDSC data and `debugger:` selections in `*.csolution.yml`.
+
+### Debug Interface
+
+| Setting | Adapter registry | PDSC - Device | PDSC - Board | Selection rule |
+| --- | --- | --- | --- | --- |
+| Debug clock maximum | **(NEW)** Require an upper bound for the `clock` option `range`. | **(NEW)** `debugconfig/@swdClockMax`, `debugconfig/@jtagClockMax` | **(NEW)** `debugProbe/@swdClockMax`, `debugProbe/@jtagClockMax` | **(NEW)** Use the lowest known maximum for the selected protocol. If its attribute is absent, that source contributes no limit. |
+| Debug clock default | `defaults.clock` | `debugconfig/@clock` | `debugProbe/@debugClock` | Use the rightmost applicable default. **(NEW)** Cap it at the effective maximum. |
+| Supported debug protocols | `protocol` option `values` | `debugport/jtag`, `debugport/swd` | `debugInterface/@connector` (hint only) | **(NEW)** Exclude if any source reports no support. If all are unknown, offer the protocol. |
+| Debug protocol default | `defaults.protocol` | `debugconfig/@default` | `debugProbe/@debugLink` (on-board probe) | Prefill the protocol from the available choices. |
+
+### Trace Capture Settings
+
+| Setting | Adapter registry | PDSC - Device | PDSC - Board | Selection rule |
+| --- | --- | --- | --- | --- |
+| Trace type | Static capabilities, if defined | `trace/serialwire`, `trace/traceport`, `trace/tracebuffer` | `debugInterface/@connector` (hint only) | **(NEW)** Initially exclude types the registry rules out. Long term, also exclude types the device rules out. |
+| SWO encoding | Static encoding support, if defined | — | — | Initially offer UART/NRZ where permitted by the static constraints. |
+| SWO baud rate | Static probe range, if defined | **(NEW)** `trace/serialwire/@baudrateMax` (maximum SWO output symbol rate at the device pin, in baud, shared by both encodings) | — | **(NEW)** Apply the lowest known maximum to the dialog's range. The target prescaler may require a lower rate. |
+
+**(NEW)** Treat SWO baud rates as a range in the dialog. If a source later lists discrete rates, filter that list by the same constraints.
+
+Specify `trace/serialwire/@baudrateMax` only when vendor data supports the limit for the pin configuration and load.
+
+### Remaining Design Questions for Debug Adapter Settings
+
+| Area | Questions |
+| --- | --- |
+| Trace sources | Does *Configure Trace Generation* need per-processor attributes for ETM, MTB, and ITM presence? For ITM, would a comparator count or an implementation level be more useful? |
+| Trace buffer | How should the dialog distinguish buffers with and without an address range? Can one buffer have multiple ranges? Should those ranges map to PDSC `<memory>` elements? |
+| TPIU | Can the same approach cover parallel trace width (`trace/traceport/@width`) and maximum clock, or do they need separate handling? |
+
 ## Trace
 
 Target execution data is captured through trace stream channels. The overall process has these steps:
