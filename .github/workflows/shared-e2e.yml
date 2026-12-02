@@ -35,6 +35,8 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: JoshuaTheMiller/conditional-build-matrix@81b51eb8d89e07b86404934b5fecde1cea1163a5 # v2.0.1
         id: build-matrix
@@ -51,18 +53,19 @@ jobs:
       - name: Generate matrix with cmake versions
         id: test-matrix
         shell: bash
+        env:
+          BASE_MATRIX: ${{ steps.test-matrix-base.outputs.matrix }}
         run: |
-          base_matrix='${{ steps.test-matrix-base.outputs.matrix }}'
           # Test both CMake versions via workflow matrix
           cmake_versions="[\"3.31.12\", \"4.3.3\"]"
           # base_matrix is expected to be: { "include": [ ... ] }
           # produce: { "include": [ {..config.., cmake_version: ..}, ... ] }
           result=$(jq -nc \
-            --argjson base "$base_matrix" \
+            --argjson base "$BASE_MATRIX" \
             --argjson cmake "$cmake_versions" '
               { include: [ $base.include[] as $cfg | $cmake[] as $ver | ($cfg + {cmake_version: $ver}) ] }
             ')
-          echo "matrix=$result" >> $GITHUB_OUTPUT
+          echo "matrix=$result" >> "$GITHUB_OUTPUT"
 
   create-toolbox:
     name: Create toolbox [${{ matrix.target }}-${{ matrix.arch }}]
@@ -71,6 +74,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.matrix_prep.outputs.build) }}
+    env:
+      TOOLBOX_TARGET: ${{ matrix.target }}
+      TOOLBOX_ARCH: ${{ matrix.arch }}
+      BINARY_EXTENSION: ${{ matrix.binary_extension }}
+
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -80,19 +88,18 @@ jobs:
       - name: Checkout cmsis-toolbox repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
-
-      - name: Authenticate with GitHub CLI
-        shell: bash
-        run: |
-          echo ${{ secrets.GITHUB_TOKEN }} | gh auth login --with-token
 
       - name: Get latest nightly Run ID for Open-CMSIS-Pack/devtools
         id: get_run_id
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          USE_NIGHTLY_DEVTOOLS: ${{ inputs.use_nightly_devtools }}
         run: |
-          if [ "${{ inputs.use_nightly_devtools }}" == "false" ]; then
+          if [ "$USE_NIGHTLY_DEVTOOLS" == "false" ]; then
             RUN_ID=$(gh run list --limit 1 --workflow nightly --repo Open-CMSIS-Pack/devtools --json databaseId --jq '.[0].databaseId')
           else
             UTC_DATE_FILTER=$(date -u +%Y-%m-%d)
@@ -113,25 +120,26 @@ jobs:
             if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
               ERR_MSG="No successful completed nightly run found for Open-CMSIS-Pack/devtools on $UTC_DATE_DISPLAY."
               echo "$ERR_MSG"
-              echo "### :x: $ERR_MSG" >> $GITHUB_STEP_SUMMARY
+              echo "### :x: $ERR_MSG" >> "$GITHUB_STEP_SUMMARY"
               exit 1
             fi
           fi
-          echo "NIGHTLY_RUN_ID=$RUN_ID" >> $GITHUB_OUTPUT
+          echo "NIGHTLY_RUN_ID=$RUN_ID" >> "$GITHUB_OUTPUT"
 
       # Clean Go mod cache
       - name: Clean Go mod cache
         shell: bash
         run: |
           for dir in cbuild cpackget cbuild2cmake cbridge vidx2pidx; do
-            rm -rf "${{ github.workspace }}/.gocache/$dir"
-            mkdir -p "${{ github.workspace }}/.gocache/$dir"
+            rm -rf "${GITHUB_WORKSPACE}/.gocache/$dir"
+            mkdir -p "${GITHUB_WORKSPACE}/.gocache/$dir"
           done
 
       # Download and build cbuild executable
       - name: Checkout cbuild repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: Open-CMSIS-PACK/cbuild
           path: cbuild
           fetch-depth: 0
@@ -146,17 +154,18 @@ jobs:
         working-directory: cbuild
         shell: bash
         run: |
-          export ABS_CBUILD_GOMODCACHE=$(realpath "${{ github.workspace }}/.gocache/cbuild")
-          GOOS=${{ matrix.target }} \
-          GOARCH=${{ matrix.arch }} \
+          ABS_CBUILD_GOMODCACHE=$(realpath "${GITHUB_WORKSPACE}/.gocache/cbuild")
+          GOOS="${TOOLBOX_TARGET}" \
+          GOARCH="${TOOLBOX_ARCH}" \
           GOMODCACHE=$ABS_CBUILD_GOMODCACHE \
           go build -ldflags "-X main.version=$(git describe --tags)" \
-            -o build/cbuild${{ matrix.binary_extension }} ./cmd/cbuild
+            -o "build/cbuild${BINARY_EXTENSION}" ./cmd/cbuild
 
       # Download and build cpackget executable
       - name: Checkout cpackget repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: Open-CMSIS-PACK/cpackget
           path: cpackget
           fetch-depth: 0
@@ -171,18 +180,18 @@ jobs:
         working-directory: cpackget
         shell: bash
         run: |
-          export ABS_CPACKGET_GOMODCACHE=$(realpath "${{ github.workspace }}/.gocache/cpackget")
-          GOMODCACHE=${{ github.workspace }}/.gocache/cpackget \
-          GOOS=${{ matrix.target }} \
-          GOARCH=${{ matrix.arch }} \
+          ABS_CPACKGET_GOMODCACHE=$(realpath "${GITHUB_WORKSPACE}/.gocache/cpackget")
+          GOOS="${TOOLBOX_TARGET}" \
+          GOARCH="${TOOLBOX_ARCH}" \
           GOMODCACHE=$ABS_CPACKGET_GOMODCACHE \
           go build -ldflags "-X main.version=$(git describe --tags)" \
-            -o build/cpackget${{ matrix.binary_extension }} ./cmd
+            -o "build/cpackget${BINARY_EXTENSION}" ./cmd
 
       # Download and build cbuild2cmake executable
       - name: Checkout cbuild2cmake repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: Open-CMSIS-PACK/cbuild2cmake
           path: cbuild2cmake
           fetch-depth: 0
@@ -197,17 +206,18 @@ jobs:
         working-directory: cbuild2cmake
         shell: bash
         run: |
-          export ABS_CBUILD2CMAKE_GOMODCACHE=$(realpath "${{ github.workspace }}/.gocache/cbuild2cmake")
-          GOOS=${{ matrix.target }} \
-          GOARCH=${{ matrix.arch }} \
+          ABS_CBUILD2CMAKE_GOMODCACHE=$(realpath "${GITHUB_WORKSPACE}/.gocache/cbuild2cmake")
+          GOOS="${TOOLBOX_TARGET}" \
+          GOARCH="${TOOLBOX_ARCH}" \
           GOMODCACHE=$ABS_CBUILD2CMAKE_GOMODCACHE \
           go build -ldflags "-X main.version=$(git describe --tags)" \
-            -o build/cbuild2cmake${{ matrix.binary_extension }} ./cmd/cbuild2cmake
+            -o "build/cbuild2cmake${BINARY_EXTENSION}" ./cmd/cbuild2cmake
 
       # Download and build vidx2pidx executable
       - name: Checkout vidx2pidx repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: Open-CMSIS-PACK/vidx2pidx
           path: vidx2pidx
           fetch-depth: 0
@@ -222,17 +232,18 @@ jobs:
         working-directory: vidx2pidx
         shell: bash
         run: |
-          export ABS_VIDX2PIDX_GOMODCACHE=$(realpath "${{ github.workspace }}/.gocache/vidx2pidx")
-          GOOS=${{ matrix.target }} \
-          GOARCH=${{ matrix.arch }} \
+          ABS_VIDX2PIDX_GOMODCACHE=$(realpath "${GITHUB_WORKSPACE}/.gocache/vidx2pidx")
+          GOOS="${TOOLBOX_TARGET}" \
+          GOARCH="${TOOLBOX_ARCH}" \
           GOMODCACHE=$ABS_VIDX2PIDX_GOMODCACHE \
           go build -ldflags "-X main.version=$(git describe --tags)" \
-            -o build/vidx2pidx${{ matrix.binary_extension }} ./cmd
+            -o "build/vidx2pidx${BINARY_EXTENSION}" ./cmd
 
       # Download and build cbridge executable
       - name: Checkout cbridge repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: Open-CMSIS-PACK/generator-bridge
           path: cbridge
           fetch-depth: 0
@@ -247,40 +258,44 @@ jobs:
         working-directory: cbridge
         shell: bash
         run: |
-          export ABS_CBRIDGE_GOMODCACHE=$(realpath "${{ github.workspace }}/.gocache/cbridge")
-          GOOS=${{ matrix.target }} \
-          GOARCH=${{ matrix.arch }} \
+          ABS_CBRIDGE_GOMODCACHE=$(realpath "${GITHUB_WORKSPACE}/.gocache/cbridge")
+          GOOS="${TOOLBOX_TARGET}" \
+          GOARCH="${TOOLBOX_ARCH}" \
           GOMODCACHE=$ABS_CBRIDGE_GOMODCACHE \
           go build -ldflags "-X main.version=$(git describe --tags)" \
-            -o build/cbridge${{ matrix.binary_extension }} ./cmd
+            -o "build/cbridge${BINARY_EXTENSION}" ./cmd
 
       # Download projmgr and cbuildgen from nightly
       - name: Download Open-CMSIS-Pack/devtools nightly artifacts
         shell: bash
-        run : |
-          gh run download -D projmgr-${{ matrix.target }}-${{ matrix.arch }} ${{ steps.get_run_id.outputs.NIGHTLY_RUN_ID }} -n projmgr-${{ matrix.target }}-${{ matrix.arch }} -R Open-CMSIS-Pack/devtools
-          gh run download -D cbuildgen-${{ matrix.target }}-${{ matrix.arch }} ${{ steps.get_run_id.outputs.NIGHTLY_RUN_ID }} -n cbuildgen-${{ matrix.target }}-${{ matrix.arch }} -R Open-CMSIS-Pack/devtools
-          gh run download -D packchk-${{ matrix.target }}-${{ matrix.arch }} ${{ steps.get_run_id.outputs.NIGHTLY_RUN_ID }} -n packchk-${{ matrix.target }}-${{ matrix.arch }} -R Open-CMSIS-Pack/devtools
-          gh run download -D svdconv-${{ matrix.target }}-${{ matrix.arch }} ${{ steps.get_run_id.outputs.NIGHTLY_RUN_ID }} -n svdconv-${{ matrix.target }}-${{ matrix.arch }} -R Open-CMSIS-Pack/devtools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIGHTLY_RUN_ID: ${{ steps.get_run_id.outputs.NIGHTLY_RUN_ID }}
+        run: |
+          gh run download -D "projmgr-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" "$NIGHTLY_RUN_ID" -n "projmgr-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" -R Open-CMSIS-Pack/devtools
+          gh run download -D "cbuildgen-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" "$NIGHTLY_RUN_ID" -n "cbuildgen-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" -R Open-CMSIS-Pack/devtools
+          gh run download -D "packchk-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" "$NIGHTLY_RUN_ID" -n "packchk-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" -R Open-CMSIS-Pack/devtools
+          gh run download -D "svdconv-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" "$NIGHTLY_RUN_ID" -n "svdconv-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" -R Open-CMSIS-Pack/devtools
 
       - name: Unzip files
         shell: bash
         run: |
           mkdir -p packchk
           mkdir -p svdconv
-          packchk_dir="packchk-${{ matrix.target }}-${{ matrix.arch }}"
-          svdconv_dir="svdconv-${{ matrix.target }}-${{ matrix.arch }}"
+          packchk_dir="packchk-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}"
+          svdconv_dir="svdconv-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}"
           if [[ "$RUNNER_OS" == "Linux" || "$RUNNER_OS" == "macOS" ]]; then
-            tar -xvf ${packchk_dir}/packchk-*-${{ matrix.target }}-${{ matrix.arch }}.tbz2 -C packchk
-            tar -xvf ${svdconv_dir}/svdconv-*-${{ matrix.target }}-${{ matrix.arch }}.tbz2 -C svdconv
+            tar -xvf "${packchk_dir}/packchk-"*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.tbz2" -C packchk
+            tar -xvf "${svdconv_dir}/svdconv-"*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.tbz2" -C svdconv
           elif [[ "$RUNNER_OS" == "Windows" ]]; then
-            unzip ${packchk_dir}/packchk-\*-${{ matrix.target }}-${{ matrix.arch }}.zip -d packchk
-            unzip ${svdconv_dir}/svdconv-\*-${{ matrix.target }}-${{ matrix.arch }}.zip -d svdconv
+            unzip "${packchk_dir}/packchk-*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d packchk
+            unzip "${svdconv_dir}/svdconv-*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d svdconv
           fi
 
       - name: Checkout Open-CMSIS-PACK/devtools repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: Open-CMSIS-PACK/devtools
           path: devtools
 
@@ -290,20 +305,20 @@ jobs:
           mkdir -p ./cmsis-toolbox/bin
           mkdir -p ./cmsis-toolbox/etc
           mkdir -p ./cmsis-toolbox/doc
-          cp ./projmgr-${{ matrix.target }}-${{ matrix.arch }}/csolution${{ matrix.binary_extension }}      ./cmsis-toolbox/bin/csolution${{ matrix.binary_extension }}
-          cp ./cbuildgen-${{ matrix.target }}-${{ matrix.arch }}/cbuildgen${{ matrix.binary_extension }}*   ./cmsis-toolbox/bin/cbuildgen${{ matrix.binary_extension }}
-          cp ./packchk/packchk${{ matrix.binary_extension }}                                                ./cmsis-toolbox/bin/packchk${{ matrix.binary_extension }}
-          cp ./svdconv/svdconv${{ matrix.binary_extension }}                                                ./cmsis-toolbox/bin/svdconv${{ matrix.binary_extension }}
-          cp ./cbuild/build/cbuild${{ matrix.binary_extension }}                                            ./cmsis-toolbox/bin/cbuild${{ matrix.binary_extension }}
-          cp ./cpackget/build/cpackget${{ matrix.binary_extension }}                                        ./cmsis-toolbox/bin/cpackget${{ matrix.binary_extension }}
-          cp ./cbuild2cmake/build/cbuild2cmake${{ matrix.binary_extension }}                                ./cmsis-toolbox/bin/cbuild2cmake${{ matrix.binary_extension }}
-          cp ./cbridge/build/cbridge${{ matrix.binary_extension }}                                          ./cmsis-toolbox/bin/cbridge${{ matrix.binary_extension }}
-          cp ./cbridge/scripts/MCUXpresso_Config_Tools/${{ matrix.target }}-${{ matrix.arch }}/launch-MCUXpressoConfigTools*     ./cmsis-toolbox/bin/
-          cp ./cbridge/scripts/Infineon_Device_Configurator/${{ matrix.target }}-${{ matrix.arch }}/launch-Infineon_Dev_Config*  ./cmsis-toolbox/bin/
-          cp ./cbridge/scripts/Infineon_Device_Configurator_MotixLitix/${{ matrix.target }}-${{ matrix.arch }}/launch-Infineon_Dev_Config_motixlitix*  ./cmsis-toolbox/bin/
-          cp ./cbridge/scripts/InfineonMcuConfigWizard/${{ matrix.target }}-${{ matrix.arch }}/launch-Infineon_MCU_Config_Wizard*  ./cmsis-toolbox/bin/
-          cp ./cbridge/scripts/Renesas_RASC/${{ matrix.target }}-${{ matrix.arch }}/launch-Renesas_RASC*    ./cmsis-toolbox/bin/
-          cp ./vidx2pidx/build/vidx2pidx${{ matrix.binary_extension }}                                      ./cmsis-toolbox/bin/vidx2pidx${{ matrix.binary_extension }}
+          cp "./projmgr-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/csolution${BINARY_EXTENSION}"      "./cmsis-toolbox/bin/csolution${BINARY_EXTENSION}"
+          cp "./cbuildgen-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/cbuildgen${BINARY_EXTENSION}"*   "./cmsis-toolbox/bin/cbuildgen${BINARY_EXTENSION}"
+          cp "./packchk/packchk${BINARY_EXTENSION}"                                                "./cmsis-toolbox/bin/packchk${BINARY_EXTENSION}"
+          cp "./svdconv/svdconv${BINARY_EXTENSION}"                                                "./cmsis-toolbox/bin/svdconv${BINARY_EXTENSION}"
+          cp "./cbuild/build/cbuild${BINARY_EXTENSION}"                                            "./cmsis-toolbox/bin/cbuild${BINARY_EXTENSION}"
+          cp "./cpackget/build/cpackget${BINARY_EXTENSION}"                                        "./cmsis-toolbox/bin/cpackget${BINARY_EXTENSION}"
+          cp "./cbuild2cmake/build/cbuild2cmake${BINARY_EXTENSION}"                                "./cmsis-toolbox/bin/cbuild2cmake${BINARY_EXTENSION}"
+          cp "./cbridge/build/cbridge${BINARY_EXTENSION}"                                          "./cmsis-toolbox/bin/cbridge${BINARY_EXTENSION}"
+          cp "./cbridge/scripts/MCUXpresso_Config_Tools/${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/launch-MCUXpressoConfigTools"*     ./cmsis-toolbox/bin/
+          cp "./cbridge/scripts/Infineon_Device_Configurator/${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/launch-Infineon_Dev_Config"*  ./cmsis-toolbox/bin/
+          cp "./cbridge/scripts/Infineon_Device_Configurator_MotixLitix/${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/launch-Infineon_Dev_Config_motixlitix"*  ./cmsis-toolbox/bin/
+          cp "./cbridge/scripts/InfineonMcuConfigWizard/${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/launch-Infineon_MCU_Config_Wizard"*  ./cmsis-toolbox/bin/
+          cp "./cbridge/scripts/Renesas_RASC/${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/launch-Renesas_RASC"*    ./cmsis-toolbox/bin/
+          cp "./vidx2pidx/build/vidx2pidx${BINARY_EXTENSION}"                                      "./cmsis-toolbox/bin/vidx2pidx${BINARY_EXTENSION}"
           cp -r devtools/tools/projmgr/templates/*                ./cmsis-toolbox/etc
           cp -r devtools/tools/projmgr/schemas/*                  ./cmsis-toolbox/etc
           cp -r devtools/tools/buildmgr/cbuildgen/scripts/*       ./cmsis-toolbox/etc
@@ -349,15 +364,11 @@ jobs:
           fi
           echo "Toolbox version: $TOOLBOX_VERSION"
 
-          # Set binary extension (default to empty string if not set)
-          BINARY_EXTENSION=${{ matrix.binary_extension }}
-          [ -z "$BINARY_EXTENSION" ] && BINARY_EXTENSION=""
-
           # Get absolute path to the toolbox directory
           TOOLBOX_ABS_PATH=$(pwd)/cmsis-toolbox
 
           # Get host machine configuration
-          HOST=${{ matrix.target }}-${{ matrix.arch }}
+          HOST="${TOOLBOX_TARGET}-${TOOLBOX_ARCH}"
 
           # Run the Python script to generate the manifest file
           python ./scripts/generate_manifest.py \
@@ -384,9 +395,12 @@ jobs:
       - name: Create Debian Package
         if: ${{ matrix.target == 'linux' && matrix.arch == 'amd64' }}
         run: |
-            git fetch
             mkdir -p ./debian/build
-            cmake -G Ninja -S ./debian -B ./debian/build -DTOOLBOX_ROOT=$(realpath ./cmsis-toolbox) -DTOOLBOX_VERSION=$(git describe --tags --abbrev=0)+nightly-$(date +%Y%m%d%H%M)
+            toolbox_root=$(realpath ./cmsis-toolbox)
+            toolbox_tag=$(git describe --tags --abbrev=0)
+            toolbox_version="$toolbox_tag+nightly-$(date +%Y%m%d%H%M)"
+            cmake -G Ninja -S ./debian -B ./debian/build \
+              -DTOOLBOX_ROOT="$toolbox_root" -DTOOLBOX_VERSION="$toolbox_version"
             cd ./debian/build
             cpack -G DEB
 
@@ -406,6 +420,10 @@ jobs:
     strategy:
       matrix: ${{ fromJson(needs.matrix_prep.outputs.test) }}
 
+    env:
+      TOOLBOX_PLATFORM: ${{ matrix.target }}-${{ matrix.arch }}
+      CMAKE_VERSION: ${{ matrix.cmake_version }}
+
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -414,6 +432,8 @@ jobs:
 
       - name: Checkout toolbox repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -429,7 +449,7 @@ jobs:
       - name: Prepare vcpkg config with CMake ${{ matrix.cmake_version }}
         shell: bash
         run: |
-          jq '.requires."arm:tools/kitware/cmake" = "${{ matrix.cmake_version }}"' \
+          jq --arg version "$CMAKE_VERSION" '.requires."arm:tools/kitware/cmake" = $version' \
             ./test/vcpkg-configuration.json > ./test/vcpkg-configuration-temp.json
 
       - name: Setup vcpkg environment
@@ -441,7 +461,7 @@ jobs:
       - name: Confirm CMake selected
         shell: bash
         run: |
-          echo "cmake_version matrix value: ${{ matrix.cmake_version }}"
+          echo "cmake_version matrix value: $CMAKE_VERSION"
           which cmake || true
           cmake --version
 
@@ -453,7 +473,8 @@ jobs:
 
       - name: Setup XC toolchain
         if: ${{ matrix.runsXCTestSuite == true }}
-        uses: ./.github/setup_xc/
+        # Keep this local reference compatible with the actionlint version used by Qlty.
+        uses: ./.github/setup_xc/ # zizmor: ignore[self-repository]
         with:
           os: ${{ matrix.target }}
           version: '6.00'
@@ -473,7 +494,7 @@ jobs:
         id: toolbox_path
         shell: bash
         run: |
-          echo "path=$(echo "$(pwd)/cmsis-toolbox/bin")" >> $GITHUB_OUTPUT
+          echo "path=$(pwd)/cmsis-toolbox/bin" >> "$GITHUB_OUTPUT"
 
       - name: Run Test
         id: run_robot
@@ -481,15 +502,16 @@ jobs:
         continue-on-error: true
         working-directory: ./test
         env:
+          TOOLBOX_BIN: ${{ steps.toolbox_path.outputs.path }}
           IAR_LMS_BEARER_TOKEN: ${{ secrets.IAR_LMS_BEARER_TOKEN }}
         run: |
-          export PATH="${{steps.toolbox_path.outputs.path}}:$PATH"
-          robot --outputdir reports-${{ matrix.target }}-${{ matrix.arch }}-cmake${{ matrix.cmake_version }} \
-            --variable TEST_ENV_FILE:test-env-${{ matrix.target }}-${{ matrix.arch }}-cmake${{ matrix.cmake_version }}.md \
-            --consolewidth=150 --settag ${{ matrix.target }}-${{ matrix.arch }}-cmake${{ matrix.cmake_version }} \
-            --name ${{ matrix.target }}-${{ matrix.arch }}-cmake${{ matrix.cmake_version }} \
+          export PATH="$TOOLBOX_BIN:$PATH"
+          robot --outputdir "reports-${TOOLBOX_PLATFORM}-cmake${CMAKE_VERSION}" \
+            --variable "TEST_ENV_FILE:test-env-${TOOLBOX_PLATFORM}-cmake${CMAKE_VERSION}.md" \
+            --consolewidth=150 --settag "${TOOLBOX_PLATFORM}-cmake${CMAKE_VERSION}" \
+            --name "${TOOLBOX_PLATFORM}-cmake${CMAKE_VERSION}" \
             ./e2e
-          echo "exit_code=$?" >> $GITHUB_OUTPUT
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
 
       - name: Archive test results
         if: always()
@@ -520,6 +542,8 @@ jobs:
         egress-policy: audit
 
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -563,7 +587,7 @@ jobs:
 
     - name: Print E2E Report
       if: always()
-      run: cat summary_report.md >> $GITHUB_STEP_SUMMARY
+      run: cat summary_report.md >> "$GITHUB_STEP_SUMMARY"
 
     - name: Archive consolidated test results
       if: always()
