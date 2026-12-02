@@ -27,7 +27,8 @@ permissions:
 
 jobs:
   e2e:
-    uses: ./.github/workflows/shared-e2e.yml
+    # Keep this local reference compatible with the actionlint version used by Qlty.
+    uses: ./.github/workflows/shared-e2e.yml # zizmor: ignore[self-repository]
     with:
       retention-days: 1
     secrets:

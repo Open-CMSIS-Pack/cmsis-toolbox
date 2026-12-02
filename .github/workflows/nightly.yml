@@ -46,6 +46,8 @@ jobs:
 
       - name: Checkout cmsis-toolbox
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check Markdown Links
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
@@ -71,7 +73,8 @@ jobs:
 
   test:
     if: github.repository == 'Open-CMSIS-Pack/cmsis-toolbox'
-    uses: ./.github/workflows/shared-e2e.yml
+    # Keep this local reference compatible with the actionlint version used by Qlty.
+    uses: ./.github/workflows/shared-e2e.yml # zizmor: ignore[self-repository]
     with:
       use_nightly_devtools: ${{ github.event_name == 'workflow_dispatch' && inputs.use_nightly_devtools || false }}
     secrets:
@@ -88,6 +91,8 @@ jobs:
 
       - name: Checkout toolbox repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -140,13 +145,15 @@ jobs:
         id: ref_toolbox_path
         shell: bash
         run: |
-          echo "path=$(echo "$(pwd)/cmsis-toolbox-reference/bin")" >> $GITHUB_OUTPUT
+          echo "path=$(pwd)/cmsis-toolbox-reference/bin" >> "$GITHUB_OUTPUT"
 
       - name: Print Ref Binary Versions
         if: always()
         shell: bash
+        env:
+          TOOLBOX_BIN: ${{ steps.ref_toolbox_path.outputs.path }}
         run: |
-          export PATH="${{steps.ref_toolbox_path.outputs.path}}:$PATH"
+          export PATH="$TOOLBOX_BIN:$PATH"
           csolution -V
           cpackget -V
           cbuild -V
@@ -169,8 +176,10 @@ jobs:
 
       - name: Collect Performance Metrics (Reference Toolbox)
         working-directory: ./test
+        env:
+          TOOLBOX_BIN: ${{ steps.ref_toolbox_path.outputs.path }}
         run: |
-          export PATH="${{steps.ref_toolbox_path.outputs.path}}:$PATH"
+          export PATH="$TOOLBOX_BIN:$PATH"
           hyperfine --warmup 3 --runs 5 \
             "cbuild setup ./ref_test_dir/csolution-examples/Hello/Hello.csolution.yml -p -S --update-rte --toolchain AC6" \
             "cbuild setup ./ref_test_dir/vscode-get-started/get_started.csolution.yml -p -S --update-rte --toolchain AC6" \
@@ -181,7 +190,7 @@ jobs:
             --export-json ref_benchmark_results.json \
             --show-output
           # Remove the reference toolbox after the benchmark
-          rm -rf ${{steps.ref_toolbox_path.outputs.path}}
+          rm -rf -- "$TOOLBOX_BIN"
 
       - name: Download cmsis-toolbox
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -198,14 +207,17 @@ jobs:
         id: toolbox_path
         shell: bash
         run: |
-          echo "path=$(echo "$(pwd)/cmsis-toolbox/bin")" >> $GITHUB_OUTPUT
+          echo "path=$(pwd)/cmsis-toolbox/bin" >> "$GITHUB_OUTPUT"
 
       - name: Print Curr Binary Versions
         if: always()
         shell: bash
+        env:
+          TOOLBOX_BIN: ${{ steps.toolbox_path.outputs.path }}
         run: |
-          export PATH="${{steps.toolbox_path.outputs.path}}:$PATH"
-          export CMSIS_PACK_ROOT="$(pwd)/local_pack_root"
+          export PATH="$TOOLBOX_BIN:$PATH"
+          CMSIS_PACK_ROOT="$(pwd)/local_pack_root"
+          export CMSIS_PACK_ROOT
           csolution -V
           cpackget -V
           cbuild -V
@@ -228,9 +240,12 @@ jobs:
 
       - name: Collect Performance Metrics (Latest Toolbox)
         working-directory: ./test
+        env:
+          TOOLBOX_BIN: ${{ steps.toolbox_path.outputs.path }}
         run: |
-          export PATH="${{steps.toolbox_path.outputs.path}}:$PATH"
-          export CMSIS_PACK_ROOT="$(pwd)/local_pack_root"
+          export PATH="$TOOLBOX_BIN:$PATH"
+          CMSIS_PACK_ROOT="$(pwd)/local_pack_root"
+          export CMSIS_PACK_ROOT
           hyperfine --warmup 3 --runs 5 \
             "cbuild setup ./curr_test_dir/csolution-examples/Hello/Hello.csolution.yml -p -S --update-rte --toolchain AC6" \
             "cbuild setup ./curr_test_dir/vscode-get-started/get_started.csolution.yml -p -S --update-rte --toolchain AC6" \
@@ -255,7 +270,7 @@ jobs:
             curr_benchmark_results.md \
             --verbose \
             --output comparison_results.md
-          cat comparison_results.md >> $GITHUB_STEP_SUMMARY
+          cat comparison_results.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compare Benchmark Results
         working-directory: ./test
@@ -285,9 +300,11 @@ jobs:
           egress-policy: audit
 
       - name: Trigger vscode-cmsis-solution workflow
+        env:
+          EXTENSION_BUILD_TOKEN: ${{ secrets.CROSS_REPO_SOLUTION_EXTN_TOKEN }}
         run: |
           curl --fail-with-body --show-error --silent -X POST \
-            -H "Authorization: Bearer ${{ secrets.CROSS_REPO_SOLUTION_EXTN_TOKEN }}" \
+            -H "Authorization: Bearer $EXTENSION_BUILD_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/json" \
             https://api.github.com/repos/Open-CMSIS-Pack/vscode-cmsis-solution/actions/workflows/nightly.yml/dispatches \

@@ -50,6 +50,8 @@ jobs:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: JoshuaTheMiller/conditional-build-matrix@81b51eb8d89e07b86404934b5fecde1cea1163a5 # v2.0.1
         id: build-matrix
         with:
@@ -64,27 +66,34 @@ jobs:
 
       - name: Generate matrix with cmake versions
         id: test-matrix
+        env:
+          BASE_MATRIX: ${{ steps.test-matrix-base.outputs.matrix }}
         run: |
-          base_matrix='${{ steps.test-matrix-base.outputs.matrix }}'
           # Test both CMake versions via workflow matrix
           cmake_versions="[\"3.31.12\", \"4.3.3\"]"
           # base_matrix is expected to be: { "include": [ ... ] }
           # produce: { "include": [ {..config.., cmake_version: ..}, ... ] }
           result=$(jq -nc \
-            --argjson base "$base_matrix" \
+            --argjson base "$BASE_MATRIX" \
             --argjson cmake "$cmake_versions" '
               { include: [ $base.include[] as $cfg | $cmake[] as $ver | ($cfg + {cmake_version: $ver}) ] }
             ')
-          echo "matrix=$result" >> $GITHUB_OUTPUT
+          echo "matrix=$result" >> "$GITHUB_OUTPUT"
 
   create_archives:
-    if: |
-      ${{ github.event_name == 'pull_request' || github.event_name == 'release' }}
+    if: github.event_name == 'pull_request' || github.event_name == 'release'
     timeout-minutes: 15
     needs: [ matrix_prep ]
     runs-on: ${{ matrix.runs_on }}
     strategy:
       matrix: ${{ fromJson(needs.matrix_prep.outputs.build) }}
+
+    env:
+      TOOLBOX_TARGET: ${{ matrix.target }}
+      TOOLBOX_ARCH: ${{ matrix.arch }}
+      BINARY_EXTENSION: ${{ matrix.binary_extension }}
+      TEMP_EXTENSION: ${{ matrix.temp_extension }}
+      ARCHIVE_EXTENSION: ${{ matrix.archive_extension }}
 
     steps:
       - name: Harden Runner
@@ -95,6 +104,7 @@ jobs:
       - name: Checkout cmsis-toolbox repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Create folders
@@ -218,13 +228,13 @@ jobs:
       - name: Unzip files Windows
         if: ${{ matrix.target == 'windows'}}
         run: |
-          unzip cbridge_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d cbridge
-          unzip cbuild_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d cbuild
-          unzip cbuild2cmake_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d cbuild2cmake
-          unzip cpackget_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d cpackget
-          unzip packchk\*-${{ matrix.target }}-${{ matrix.arch }}.zip -d packchk
-          unzip svdconv-\*-${{ matrix.target }}-${{ matrix.arch }}.zip -d svdconv
-          unzip vidx2pidx_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d vidx2pidx
+          unzip "cbridge_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d cbridge
+          unzip "cbuild_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d cbuild
+          unzip "cbuild2cmake_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d cbuild2cmake
+          unzip "cpackget_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d cpackget
+          unzip "packchk*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d packchk
+          unzip "svdconv-*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d svdconv
+          unzip "vidx2pidx_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d vidx2pidx
           unzip projmgr.zip -d projmgr
           ./cbuild_install.sh -x buildmgr
         working-directory: toolbox
@@ -232,13 +242,13 @@ jobs:
       - name: Unzip files Linux or Darwin
         if: ${{ matrix.target == 'linux' || matrix.target == 'darwin'}}
         run: |
-          tar -xvf cbridge_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C cbridge
-          tar -xvf cbuild_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C cbuild
-          tar -xvf cbuild2cmake_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C cbuild2cmake
-          tar -xvf cpackget_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C cpackget
-          tar -xvf packchk-*-${{ matrix.target }}-${{ matrix.arch }}.tbz2 -C packchk
-          tar -xvf svdconv-*-${{ matrix.target }}-${{ matrix.arch }}.tbz2 -C svdconv
-          tar -xvf vidx2pidx_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C vidx2pidx
+          tar -xvf cbridge_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C cbridge
+          tar -xvf cbuild_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C cbuild
+          tar -xvf cbuild2cmake_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C cbuild2cmake
+          tar -xvf cpackget_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C cpackget
+          tar -xvf packchk-*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.tbz2" -C packchk
+          tar -xvf svdconv-*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.tbz2" -C svdconv
+          tar -xvf vidx2pidx_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C vidx2pidx
           unzip projmgr.zip -d projmgr
           sudo chmod +x ./cbuild_install.sh && ./cbuild_install.sh -x buildmgr
         working-directory: toolbox
@@ -246,71 +256,73 @@ jobs:
       - name: Unzip files Windows & amd64
         if: ${{ matrix.target == 'windows' }}
         run: |
-          unzip cbridge_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d cbridge_${{ matrix.arch }}
-          unzip cbuild_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d cbuild_${{ matrix.arch }}
-          unzip cbuild2cmake_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d cbuild2cmake_${{ matrix.arch }}
-          unzip cpackget_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d cpackget_${{ matrix.arch }}
-          unzip packchk\*-${{ matrix.target }}-${{ matrix.arch }}.zip -d packchk_${{ matrix.arch }}
-          unzip svdconv-\*-${{ matrix.target }}-${{ matrix.arch }}.zip -d svdconv_${{ matrix.arch }}
-          unzip vidx2pidx_\*_${{ matrix.target }}_${{ matrix.arch }}.zip -d vidx2pidx_${{ matrix.arch }}
+          unzip "cbridge_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "cbridge_${TOOLBOX_ARCH}"
+          unzip "cbuild_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "cbuild_${TOOLBOX_ARCH}"
+          unzip "cbuild2cmake_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "cbuild2cmake_${TOOLBOX_ARCH}"
+          unzip "cpackget_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "cpackget_${TOOLBOX_ARCH}"
+          unzip "packchk*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d "packchk_${TOOLBOX_ARCH}"
+          unzip "svdconv-*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d "svdconv_${TOOLBOX_ARCH}"
+          unzip "vidx2pidx_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "vidx2pidx_${TOOLBOX_ARCH}"
         working-directory: toolbox
 
       - name: Unzip files Linux Darwin & amd64
         if: ${{ (matrix.target == 'linux' || matrix.target == 'darwin')}}
         run: |
-          mkdir -p projmgr_${{ matrix.arch }}
-          mkdir -p cbridge_${{ matrix.arch }}
-          mkdir -p cbuild_${{ matrix.arch }}
-          mkdir -p cbuild2cmake_${{ matrix.arch }}
-          mkdir -p cpackget_${{ matrix.arch }}
-          mkdir -p packchk_${{ matrix.arch }}
-          mkdir -p svdconv_${{ matrix.arch }}
-          mkdir -p vidx2pidx_${{ matrix.arch }}
-          tar -xvf cbridge_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C cbridge_${{ matrix.arch }}
-          tar -xvf cbuild_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C cbuild_${{ matrix.arch }}
-          tar -xvf cbuild2cmake_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C cbuild2cmake_${{ matrix.arch }}
-          tar -xvf cpackget_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C cpackget_${{ matrix.arch }}
-          tar -xvf packchk-*-${{ matrix.target }}-${{ matrix.arch }}.tbz2 -C packchk_${{ matrix.arch }}
-          tar -xvf svdconv-*-${{ matrix.target }}-${{ matrix.arch }}.tbz2 -C svdconv_${{ matrix.arch }}
-          tar -xvf vidx2pidx_*_${{ matrix.target }}_${{ matrix.arch }}.tar.gz -C vidx2pidx_${{ matrix.arch }}
+          mkdir -p "projmgr_${TOOLBOX_ARCH}"
+          mkdir -p "cbridge_${TOOLBOX_ARCH}"
+          mkdir -p "cbuild_${TOOLBOX_ARCH}"
+          mkdir -p "cbuild2cmake_${TOOLBOX_ARCH}"
+          mkdir -p "cpackget_${TOOLBOX_ARCH}"
+          mkdir -p "packchk_${TOOLBOX_ARCH}"
+          mkdir -p "svdconv_${TOOLBOX_ARCH}"
+          mkdir -p "vidx2pidx_${TOOLBOX_ARCH}"
+          tar -xvf cbridge_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C "cbridge_${TOOLBOX_ARCH}"
+          tar -xvf cbuild_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C "cbuild_${TOOLBOX_ARCH}"
+          tar -xvf cbuild2cmake_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C "cbuild2cmake_${TOOLBOX_ARCH}"
+          tar -xvf cpackget_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C "cpackget_${TOOLBOX_ARCH}"
+          tar -xvf packchk-*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.tbz2" -C "packchk_${TOOLBOX_ARCH}"
+          tar -xvf svdconv-*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.tbz2" -C "svdconv_${TOOLBOX_ARCH}"
+          tar -xvf vidx2pidx_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C "vidx2pidx_${TOOLBOX_ARCH}"
         working-directory: toolbox
 
       - name: Copy Files
         run: |
-          mkdir -p cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin
-          cp ./buildmgr/bin/cbuildgen${{ matrix.temp_extension }}-${{ matrix.arch }}                        ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/cbuildgen${{ matrix.binary_extension }}
-          cp ./projmgr/bin/${{ matrix.target }}-${{ matrix.arch }}/csolution${{ matrix.binary_extension }}  ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/csolution${{ matrix.binary_extension }}
-          cp ./cbridge_${{ matrix.arch }}/*/cbridge${{ matrix.binary_extension }}                           ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/cbridge${{ matrix.binary_extension }}
-          cp ./cbuild_${{ matrix.arch }}/*/cbuild${{ matrix.binary_extension }}                             ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/cbuild${{ matrix.binary_extension }}
-          cp ./cbuild2cmake_${{ matrix.arch }}/*/cbuild2cmake${{ matrix.binary_extension }}                 ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/cbuild2cmake${{ matrix.binary_extension }}
-          cp ./cpackget_${{ matrix.arch }}/*/cpackget${{ matrix.binary_extension }}                         ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/cpackget${{ matrix.binary_extension }}
-          cp ./packchk_${{ matrix.arch }}/packchk${{ matrix.binary_extension }}                             ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/packchk${{ matrix.binary_extension }}
-          cp ./svdconv_${{ matrix.arch }}/svdconv${{ matrix.binary_extension }}                             ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/svdconv${{ matrix.binary_extension }}
-          cp ./vidx2pidx_${{ matrix.arch }}/*/vidx2pidx${{ matrix.binary_extension }}                       ./cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/bin/vidx2pidx${{ matrix.binary_extension }}
+          mkdir -p "cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin"
+          cp "./buildmgr/bin/cbuildgen${TEMP_EXTENSION}-${TOOLBOX_ARCH}"                        "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/cbuildgen${BINARY_EXTENSION}"
+          cp "./projmgr/bin/${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/csolution${BINARY_EXTENSION}"  "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/csolution${BINARY_EXTENSION}"
+          cp "./cbridge_${TOOLBOX_ARCH}/"*"/cbridge${BINARY_EXTENSION}"                           "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/cbridge${BINARY_EXTENSION}"
+          cp "./cbuild_${TOOLBOX_ARCH}/"*"/cbuild${BINARY_EXTENSION}"                             "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/cbuild${BINARY_EXTENSION}"
+          cp "./cbuild2cmake_${TOOLBOX_ARCH}/"*"/cbuild2cmake${BINARY_EXTENSION}"                 "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/cbuild2cmake${BINARY_EXTENSION}"
+          cp "./cpackget_${TOOLBOX_ARCH}/"*"/cpackget${BINARY_EXTENSION}"                         "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/cpackget${BINARY_EXTENSION}"
+          cp "./packchk_${TOOLBOX_ARCH}/packchk${BINARY_EXTENSION}"                             "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/packchk${BINARY_EXTENSION}"
+          cp "./svdconv_${TOOLBOX_ARCH}/svdconv${BINARY_EXTENSION}"                             "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/svdconv${BINARY_EXTENSION}"
+          cp "./vidx2pidx_${TOOLBOX_ARCH}/"*"/vidx2pidx${BINARY_EXTENSION}"                       "./cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/bin/vidx2pidx${BINARY_EXTENSION}"
         working-directory: toolbox
 
       - name: Copy Files
+        env:
+          SCHEMA_VERSION: ${{ steps.versions.outputs.schema }}
         run: |
-          curl https://raw.githubusercontent.com/Open-CMSIS-Pack/Open-CMSIS-Pack-Spec/v${{ steps.versions.outputs.schema }}/schema/PACK.xsd --output distribution/etc/PACK.xsd
-          curl https://raw.githubusercontent.com/Open-CMSIS-Pack/Open-CMSIS-Pack-Spec/v${{ steps.versions.outputs.schema }}/schema/PackIndex.xsd --output distribution/etc/PackIndex.xsd
-          curl https://raw.githubusercontent.com/Open-CMSIS-Pack/Open-CMSIS-Pack-Spec/v${{ steps.versions.outputs.schema }}/schema/TargetIndex.xsd --output distribution/etc/TargetIndex.xsd
-          cp ./buildmgr/bin/cbuildgen${{ matrix.temp_extension }}-${{ matrix.arch }}                        ./distribution/bin/cbuildgen${{ matrix.binary_extension }}
+          curl "https://raw.githubusercontent.com/Open-CMSIS-Pack/Open-CMSIS-Pack-Spec/v${SCHEMA_VERSION}/schema/PACK.xsd" --output distribution/etc/PACK.xsd
+          curl "https://raw.githubusercontent.com/Open-CMSIS-Pack/Open-CMSIS-Pack-Spec/v${SCHEMA_VERSION}/schema/PackIndex.xsd" --output distribution/etc/PackIndex.xsd
+          curl "https://raw.githubusercontent.com/Open-CMSIS-Pack/Open-CMSIS-Pack-Spec/v${SCHEMA_VERSION}/schema/TargetIndex.xsd" --output distribution/etc/TargetIndex.xsd
+          cp "./buildmgr/bin/cbuildgen${TEMP_EXTENSION}-${TOOLBOX_ARCH}"                        "./distribution/bin/cbuildgen${BINARY_EXTENSION}"
           cp -r ./buildmgr/etc/*                                                                            ./distribution/etc
           rm ./distribution/etc/setup
-          cp ./projmgr/bin/${{ matrix.target }}-${{ matrix.arch }}/csolution${{ matrix.binary_extension }}  ./distribution/bin/csolution${{ matrix.binary_extension }}
+          cp "./projmgr/bin/${TOOLBOX_TARGET}-${TOOLBOX_ARCH}/csolution${BINARY_EXTENSION}"  "./distribution/bin/csolution${BINARY_EXTENSION}"
           cp -r ./projmgr/etc/*                                                                             ./distribution/etc
-          cp ./cbridge/*/cbridge${{ matrix.binary_extension }}                                              ./distribution/bin/cbridge${{ matrix.binary_extension }}
+          cp ./cbridge/*"/cbridge${BINARY_EXTENSION}"                                              "./distribution/bin/cbridge${BINARY_EXTENSION}"
           cp ./cbridge/*/launch-MCUXpressoConfigTools*                                                      ./distribution/bin/
           cp ./cbridge/*/launch-Infineon_Dev_Config*                                                        ./distribution/bin/
           cp ./cbridge/*/launch-Infineon_Dev_Config_motixlitix*                                             ./distribution/bin/
           cp ./cbridge/*/launch-Infineon_MCU_Config_Wizard*                                                 ./distribution/bin/
           cp ./cbridge/*/launch-Renesas_RASC*                                                               ./distribution/bin/
-          cp ./cbuild/*/cbuild${{ matrix.binary_extension }}                                                ./distribution/bin/cbuild${{ matrix.binary_extension }}
-          cp ./cbuild2cmake/*/cbuild2cmake${{ matrix.binary_extension }}                                    ./distribution/bin/cbuild2cmake${{ matrix.binary_extension }}
-          cp ./cpackget/*/cpackget${{ matrix.binary_extension }}                                            ./distribution/bin/cpackget${{ matrix.binary_extension }}
-          cp ./packchk/packchk${{ matrix.binary_extension }}                                                ./distribution/bin/packchk${{ matrix.binary_extension }}
-          cp ./svdconv/svdconv${{ matrix.binary_extension }}                                                ./distribution/bin/svdconv${{ matrix.binary_extension }}
-          cp ./vidx2pidx/*/vidx2pidx${{ matrix.binary_extension }}                                          ./distribution/bin/vidx2pidx${{ matrix.binary_extension }}
+          cp ./cbuild/*"/cbuild${BINARY_EXTENSION}"                                                "./distribution/bin/cbuild${BINARY_EXTENSION}"
+          cp ./cbuild2cmake/*"/cbuild2cmake${BINARY_EXTENSION}"                                    "./distribution/bin/cbuild2cmake${BINARY_EXTENSION}"
+          cp ./cpackget/*"/cpackget${BINARY_EXTENSION}"                                            "./distribution/bin/cpackget${BINARY_EXTENSION}"
+          cp "./packchk/packchk${BINARY_EXTENSION}"                                                "./distribution/bin/packchk${BINARY_EXTENSION}"
+          cp "./svdconv/svdconv${BINARY_EXTENSION}"                                                "./distribution/bin/svdconv${BINARY_EXTENSION}"
+          cp ./vidx2pidx/*"/vidx2pidx${BINARY_EXTENSION}"                                          "./distribution/bin/vidx2pidx${BINARY_EXTENSION}"
           cp ../docs/LICENSE.txt                                                                            ./distribution
           cp ../docs/index.html                                                                             ./distribution/doc
         working-directory: toolbox
@@ -328,15 +340,15 @@ jobs:
 
       - name: Create output folders
         run: |
-          mkdir -p cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}
-          cp -r distribution/* cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}
+          mkdir -p "cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}"
+          cp -r distribution/* "cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}"
         working-directory: toolbox
 
       - name: Add execution permission to the binaries and set files ownership
         if: ${{ matrix.target == 'linux' || matrix.target == 'darwin'}}
         run: |
           sudo chmod -R +x bin/*
-          sudo chown -R root: *
+          sudo chown -R root: ./*
         working-directory: toolbox/cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}
 
       - name: Set up Python
@@ -354,15 +366,11 @@ jobs:
           # Get the toolbox version
           TOOLBOX_VERSION=$(git describe --tags || echo "untagged")
 
-          # Set binary extension (default to empty string if not set)
-          BINARY_EXTENSION=${{ matrix.binary_extension }}
-          [ -z "$BINARY_EXTENSION" ] && BINARY_EXTENSION=""
-
           # Get absolute path to the toolbox directory
-          TOOLBOX_ABS_PATH=$(pwd)/toolbox/cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}
+          TOOLBOX_ABS_PATH="$(pwd)/toolbox/cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}"
 
           # Get host machine configuration
-          HOST=${{ matrix.target }}-${{ matrix.arch }}
+          HOST="${TOOLBOX_TARGET}-${TOOLBOX_ARCH}"
 
           # Run the Python script to generate the manifest file
           python ./scripts/generate_manifest.py \
@@ -375,13 +383,14 @@ jobs:
         if: ${{ matrix.target == 'windows'}}
         shell: pwsh
         run: |
-          Compress-Archive -Path cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }} -Destination cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}${{ matrix.archive_extension }}
+          $archive = "cmsis-toolbox-$env:TOOLBOX_TARGET-$env:TOOLBOX_ARCH"
+          Compress-Archive -Path $archive -DestinationPath "$archive$env:ARCHIVE_EXTENSION"
         working-directory: toolbox
 
       - name: Zip folders Linux Darwin
         if: ${{ matrix.target == 'linux' || matrix.target == 'darwin'}}
         run: |
-          tar -czvf cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}${{ matrix.archive_extension }} cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}
+          tar -czvf "cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}${ARCHIVE_EXTENSION}" "cmsis-toolbox-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}"
         working-directory: toolbox
 
       - name: Archive binaries
@@ -403,7 +412,10 @@ jobs:
         if: ${{ matrix.target == 'linux' && matrix.arch == 'amd64' }}
         run: |
             mkdir -p ./debian/build
-            cmake -G Ninja -S ./debian -B ./debian/build -DTOOLBOX_ROOT=$(realpath ./toolbox/cmsis-toolbox-linux-amd64) -DTOOLBOX_VERSION=$(echo ${{ github.ref }} | cut -d'/' -f3)
+            toolbox_root=$(realpath ./toolbox/cmsis-toolbox-linux-amd64)
+            toolbox_version=$(printf '%s\n' "$GITHUB_REF" | cut -d'/' -f3)
+            cmake -G Ninja -S ./debian -B ./debian/build \
+              -DTOOLBOX_ROOT="$toolbox_root" -DTOOLBOX_VERSION="$toolbox_version"
             cd ./debian/build
             cpack -G DEB
 
@@ -417,8 +429,7 @@ jobs:
           if-no-files-found: error
 
   release-package-tests:
-    if: |
-      ${{ github.event_name == 'pull_request' || github.event_name == 'release' }}
+    if: github.event_name == 'pull_request' || github.event_name == 'release'
     needs: [ create_archives ]
     timeout-minutes: 15
     runs-on: ${{ matrix.config.os }}
@@ -432,6 +443,9 @@ jobs:
           - { os: windows-2022, target: windows, arch: arm64}
           - { os: ubuntu-24.04, target: linux, arch: amd64}
           - { os: ubuntu-24.04-arm, target: linux, arch: arm64}
+    env:
+      TOOLBOX_PLATFORM: ${{ matrix.config.target }}-${{ matrix.config.arch }}
+
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -441,6 +455,7 @@ jobs:
       - name: Checkout cmsis-toolbox
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           submodules: recursive
 
       - name: Download cmsis toolbox ${{ matrix.config.target }} ${{ matrix.config.arch }}
@@ -455,11 +470,11 @@ jobs:
 
       - name: unzip cmsis-toolbox windows archive
         if: ${{ startsWith(matrix.config.os, 'windows') }}
-        run: unzip archive/cmsis-toolbox-${{ matrix.config.target }}-${{ matrix.config.arch }}.zip -d toolbox
+        run: unzip "archive/cmsis-toolbox-${TOOLBOX_PLATFORM}.zip" -d toolbox
 
       - name: unzip cmsis-toolbox macos/linux archive
         if: ${{ startsWith(matrix.config.os, 'macos') || startsWith(matrix.config.os, 'ubuntu') }}
-        run: tar -xvf archive/cmsis-toolbox-${{ matrix.config.target }}-${{ matrix.config.arch }}.tar.gz -C toolbox
+        run: tar -xvf "archive/cmsis-toolbox-${TOOLBOX_PLATFORM}.tar.gz" -C toolbox
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -473,7 +488,7 @@ jobs:
 
       - name: Test with pytest
         run: |
-          pytest --base-path=toolbox/cmsis-toolbox-${{ matrix.config.target }}-${{ matrix.config.arch }} test/packaging/tests.py -rA --junitxml=test-results-${{ matrix.config.target }}-${{ matrix.config.arch }}.xml
+          pytest "--base-path=toolbox/cmsis-toolbox-${TOOLBOX_PLATFORM}" test/packaging/tests.py -rA "--junitxml=test-results-${TOOLBOX_PLATFORM}.xml"
 
       - name: Archive test report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -518,6 +533,10 @@ jobs:
     strategy:
       matrix: ${{ fromJson(needs.matrix_prep.outputs.test) }}
 
+    env:
+      TOOLBOX_PLATFORM: ${{ matrix.target }}-${{ matrix.arch }}
+      CMAKE_VERSION: ${{ matrix.cmake_version }}
+
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -526,6 +545,8 @@ jobs:
 
       - name: Checkout toolbox repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -539,7 +560,7 @@ jobs:
 
       - name: Prepare vcpkg config with CMake ${{ matrix.cmake_version }}
         run: |
-          jq '.requires."arm:tools/kitware/cmake" = "${{ matrix.cmake_version }}" | .requires."arm:tools/ninja-build/ninja" = "1.13.2"' \
+          jq --arg version "$CMAKE_VERSION" '.requires."arm:tools/kitware/cmake" = $version | .requires."arm:tools/ninja-build/ninja" = "1.13.2"' \
             ./test/vcpkg-configuration.json > ./test/vcpkg-configuration-temp.json
 
       - name: Setup vcpkg environment
@@ -550,7 +571,7 @@ jobs:
 
       - name: Confirm CMake selected
         run: |
-          echo "cmake_version matrix value: ${{ matrix.cmake_version }}"
+          echo "cmake_version matrix value: $CMAKE_VERSION"
           which cmake || true
           cmake --version
 
@@ -561,7 +582,8 @@ jobs:
 
       - name: Setup XC toolchain
         if: ${{ matrix.runsXCTestSuite == true }}
-        uses: ./.github/setup_xc/
+        # Keep this local reference compatible with the actionlint version used by Qlty.
+        uses: ./.github/setup_xc/ # zizmor: ignore[self-repository]
         with:
           os: ${{ matrix.target }}
           version: '6.00'
@@ -575,14 +597,14 @@ jobs:
       - name: Extract cmsis toolbox Windows
         if: ${{ matrix.target == 'windows' }}
         run: |
-          unzip cmsis-toolbox/cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}.zip -d cmsis-toolbox_tmp
-          cp -r cmsis-toolbox_tmp/cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}/. cmsis-toolbox/
+          unzip "cmsis-toolbox/cmsis-toolbox-${TOOLBOX_PLATFORM}.zip" -d cmsis-toolbox_tmp
+          cp -r "cmsis-toolbox_tmp/cmsis-toolbox-${TOOLBOX_PLATFORM}/." cmsis-toolbox/
           rm -rf cmsis-toolbox_tmp
 
       - name: Extract cmsis toolbox Linux Darwin
         if: ${{ matrix.target == 'linux' || matrix.target == 'darwin' }}
         run: |
-          tar -xzf cmsis-toolbox/cmsis-toolbox-${{ matrix.target }}-${{ matrix.arch }}.tar.gz -C cmsis-toolbox --strip-components 1
+          tar -xzf "cmsis-toolbox/cmsis-toolbox-${TOOLBOX_PLATFORM}.tar.gz" -C cmsis-toolbox --strip-components 1
 
       - name: Set execution permissions
         run: |
@@ -592,22 +614,23 @@ jobs:
         if: always()
         id: toolbox_path
         run: |
-          echo "path=$(echo "$(pwd)/cmsis-toolbox/bin")" >> $GITHUB_OUTPUT
+          echo "path=$(pwd)/cmsis-toolbox/bin" >> "$GITHUB_OUTPUT"
 
       - name: Run Test
         id: run_robot
         continue-on-error: true
         working-directory: ./test
         env:
+          TOOLBOX_BIN: ${{ steps.toolbox_path.outputs.path }}
           IAR_LMS_BEARER_TOKEN: ${{ secrets.IAR_TOKEN }}
         run: |
-          export PATH="${{steps.toolbox_path.outputs.path}}:$PATH"
-          robot --outputdir reports-${{ matrix.target }}-${{ matrix.arch }}-cmake${{ matrix.cmake_version }} \
-            --variable TEST_ENV_FILE:test-env-${{ matrix.target }}-${{ matrix.arch }}-cmake${{ matrix.cmake_version }}.md \
-            --consolewidth=150 --settag ${{ matrix.target }}-${{ matrix.arch }}-cmake${{ matrix.cmake_version }} \
-            --name ${{ matrix.target }}-${{ matrix.arch }}-cmake${{ matrix.cmake_version }} \
+          export PATH="$TOOLBOX_BIN:$PATH"
+          robot --outputdir "reports-${TOOLBOX_PLATFORM}-cmake${CMAKE_VERSION}" \
+            --variable "TEST_ENV_FILE:test-env-${TOOLBOX_PLATFORM}-cmake${CMAKE_VERSION}.md" \
+            --consolewidth=150 --settag "${TOOLBOX_PLATFORM}-cmake${CMAKE_VERSION}" \
+            --name "${TOOLBOX_PLATFORM}-cmake${CMAKE_VERSION}" \
             ./e2e
-          echo "exit_code=$?" >> $GITHUB_OUTPUT
+          echo "exit_code=$?" >> "$GITHUB_OUTPUT"
 
       - name: Archive test results
         if: failure()
@@ -698,36 +721,29 @@ jobs:
           path: testreports/
 
       - name: Zip test reports
-        run: zip -r testreports.zip *
+        run: zip -r testreports.zip ./*
         working-directory: testreports
 
       - name: Attach test report archive to release assets
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: testreports/testreports.zip
-          tag: ${{ github.ref }}
-          overwrite: true
-          asset_name: testreports.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" testreports/testreports.zip --clobber --repo "$GITHUB_REPOSITORY"
 
       - name: Calculate checksums
         run: |
-          sha256sum cmsis-toolbox-windows-amd64.zip --text > cmsis-toolbox-checksums.txt
-          sha256sum cmsis-toolbox-windows-arm64.zip --text >> cmsis-toolbox-checksums.txt
-          sha256sum cmsis-toolbox-linux-amd64.tar.gz --text >> cmsis-toolbox-checksums.txt
-          sha256sum cmsis-toolbox-linux-arm64.tar.gz --text >> cmsis-toolbox-checksums.txt
-          sha256sum cmsis-toolbox-darwin-arm64.tar.gz --text >> cmsis-toolbox-checksums.txt
+          {
+            sha256sum cmsis-toolbox-windows-amd64.zip --text
+            sha256sum cmsis-toolbox-windows-arm64.zip --text
+            sha256sum cmsis-toolbox-linux-amd64.tar.gz --text
+            sha256sum cmsis-toolbox-linux-arm64.tar.gz --text
+            sha256sum cmsis-toolbox-darwin-arm64.tar.gz --text
+          } > cmsis-toolbox-checksums.txt
         working-directory: toolbox/zip
 
       - name: Attach installer to release assets
-        id: release_assets
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: toolbox/zip/cmsis-toolbox-*
-          tag: ${{ github.ref }}
-          overwrite: true
-          file_glob: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" toolbox/zip/cmsis-toolbox-* --clobber --repo "$GITHUB_REPOSITORY"
 
       # Debian Package
       - name: Download Debian Package
@@ -737,10 +753,6 @@ jobs:
           path: debian
 
       - name: Attach Debian Package to release assets
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: debian/cmsis-toolbox_*_amd64.deb
-          tag: ${{ github.ref }}
-          overwrite: true
-          file_glob: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" debian/cmsis-toolbox_*_amd64.deb --clobber --repo "$GITHUB_REPOSITORY"

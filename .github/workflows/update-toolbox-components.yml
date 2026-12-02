@@ -31,7 +31,7 @@ jobs:
       - name: Checkout cmsis-toolbox repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ github.token }}
+          persist-credentials: false
 
       - name: Update component pins
         id: update
@@ -62,7 +62,7 @@ jobs:
           git checkout -B "$BRANCH"
           git add .github/toolbox-components.json
           git commit -m "[toolbox] Update component versions"
-          git push --force origin "$BRANCH"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push --force origin "$BRANCH"
 
           if ! gh pr list --head "$BRANCH" --state open --json number --jq 'length > 0' | grep -qx true; then
             gh pr create --base main --head "$BRANCH" --title "[toolbox] Update versions" --body "Automated update of the toolbox component release pins."
