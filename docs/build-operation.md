@@ -387,7 +387,7 @@ The master definitions are maintained in the [Open-CMSIS-Pack Debug Adapter Regi
 :-------------------------------------------------------|:-----------|:------------------------------------
 `- name:`                                               |**Required**| `<generator-id>` referred in the `*.PDSC` file
 &nbsp;&nbsp;&nbsp; `alias-name:`                        |  Optional  | List of names (in input node or BSP) that map to this debug adapter.
-&nbsp;&nbsp;&nbsp; `template:`                          |  Optional  | Used only by the [VS Code CMSIS Solution](https://marketplace.visualstudio.com/items?itemName=Arm.cmsis-csolution) extension for configuration.
+&nbsp;&nbsp;&nbsp; `template:`                          |  Optional  | Required for the [VS Code CMSIS Solution](https://marketplace.visualstudio.com/items?itemName=Arm.cmsis-csolution) extension to load this adapter.
 &nbsp;&nbsp;&nbsp; `defaults:`                          |  Optional  | List of default options, including `gdbserver:` and `telnet:`, to use when not specified in the [`target-set:`](YML-Input-Format.md#target-set) node.
 &nbsp;&nbsp;&nbsp; [`user-interface:`](#user-interface) |  Optional  | Defines the user interface for VS Code CMSIS Solution extension.
 
@@ -429,7 +429,7 @@ debug-adapters:
       clock: 10000000
 
   - name: "J-Link Server"
-    template: jlink.adapter.json              # template file
+    template: JLink.adapter.json              # template file
     defaults:                                 # default values to use when nowhere specified
       gdbserver:
         active:                               # add gdbserver: node under debugger: in cbuild-run.yml
@@ -447,19 +447,52 @@ debug-adapters:
 ### User Interface
 
 The file `debug-adapters.yml` also contains the information for the user interface that is available in the VS Code CMSIS Solution extension.
-The options are added 
+
+The following keys declare its sections:
 
 `user-interface:`                                       |            | Content
 :-------------------------------------------------------|:-----------|:------------------------------------
-`- section:`                                            |**Required**| Label text for configuration section.
+`- section:`                                            |  Optional  | Section label; omitted, null, or empty labels hide the heading.
 &nbsp;&nbsp;&nbsp; `description:`                       |  Optional  | Hover over text.
-&nbsp;&nbsp;&nbsp; `yml-node:`                          |  Optional  | If present, options are under this group node in the `debugger:` section. 
+&nbsp;&nbsp;&nbsp; `condition:`                         |  Optional  | Boolean or [JavaScript expression](#string-expansion) controlling availability. Defaults to `true`.
+&nbsp;&nbsp;&nbsp; `condition-message:`                 |  Optional  | Warning shown when a configured section's condition is false.
+&nbsp;&nbsp;&nbsp; `yml-node:`                          |  Optional  | Group node under `debugger:`, as a name or the mapping described below.
 &nbsp;&nbsp;&nbsp; `select:`                            |  Optional  | If present, the section can be enabled. Applies to all options. 
-&nbsp;&nbsp;&nbsp; `options:`                           |  Optional  | List of available options.
-&nbsp;&nbsp;&nbsp; `pname-options:`                     |  Optional  | List of available options that are repeated for each pname.
+&nbsp;&nbsp;&nbsp; `collapsible:`                       |  Optional  | Allow content sections to collapse; defaults to `true`. Unlabeled sections stay expanded.
+&nbsp;&nbsp;&nbsp; `options:`                           |  Optional  | List of available options. A grouping section may omit this list.
+&nbsp;&nbsp;&nbsp; `subsections:`                       |  Optional  | Nested sections using the same declaration format.
+&nbsp;&nbsp;&nbsp; `subsections-layout:`                |  Optional  | Show children in `content` (default) or as nested `navigation` entries.
+&nbsp;&nbsp;&nbsp; `usage:`                             |  Optional  | Marks a subsection as dynamically `addable`, already `added`, or statically `fixed` (default).
+&nbsp;&nbsp;&nbsp; `pname-options:`                     | Deprecated | Repeat options per processor; use `subsections:` with `yml-node.value: '${{ processors.name }}'` instead.
+
+The section-level `yml-node:` also accepts a mapping:
+
+`yml-node:`                                             |            | Content
+:-------------------------------------------------------|:-----------|:------------------------------------
+&nbsp;&nbsp;&nbsp; `name:`                              |**Required**| Group node name, or marker name identifying a sequence entry.
+&nbsp;&nbsp;&nbsp; `kind:`                              |  Optional  | Container kind: `map` (default) or `sequence`.
+&nbsp;&nbsp;&nbsp; `value:`                             |  Optional  | Entry marker value; an array expands into one section per value. Null markers are retained by default.
+&nbsp;&nbsp;&nbsp; `optional:`                          |  Optional  | Omit the marker when its `value:` is null or empty. Defaults to `false`.
+&nbsp;&nbsp;&nbsp; `select:`                            |  Optional  | Bind the section's enabled state to a stored option instead of node presence.
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; `node:`            |**Required**| Option name holding the enabled state.
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; `selected:`        |**Required**| Enabled value or non-empty list of aliases; the first value is written.
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; `unselected:`      |**Required**| Disabled value or non-empty list of aliases; the first value is written.
+
+Non-collapsible subsection labels can share a column beside their controls when every sibling is a leaf with one to
+three visible options and the pane is wide enough. In the example below, **Connection** has three options and **Server** has one.
+
+![Connection and Server headings beside their controls](./images/DebugAdapterSubsectionsInline.png)
+
+Adding a fourth visible option to **Connection** moves both headings above their controls.
+A nested or repeatable subsection also gives every sibling its own heading row.
+
+![Connection and Server headings above their controls after adding Timeout to Connection](./images/DebugAdapterSubsectionsStacked.png)
 
 !!! Note
-    When a `section:` is disabled all nodes are removed from the `csolution.yml` file.
+    Disabling a section removes its node from `csolution.yml`, unless `yml-node.select` writes an unselected value.
+    With `selected: [file, server]`, both values enable the switch. Turning it on writes `file`.
+    Declare a separate mode option if users need to choose `server`.
+    Configured sections whose condition becomes false are retained and can be disabled or removed.
 
 `options:`                                              |            | Content
 :-------------------------------------------------------|:-----------|:------------------------------------
@@ -467,19 +500,118 @@ The options are added
 &nbsp;&nbsp;&nbsp; `description:`                       |  Optional  | Hover over text.
 &nbsp;&nbsp;&nbsp; `yml-node:`                          |**Required**| Name of the node in the csolution file under `debugger:` section.
 &nbsp;&nbsp;&nbsp; `type:`                              |**Required**| Type (enum: value list, number: value, string: name, file: name).
-&nbsp;&nbsp;&nbsp; `range:`                             |  Optional  | Value range for type int.
-&nbsp;&nbsp;&nbsp; `values:`                            |  Optional  | Value list for type enum.
+&nbsp;&nbsp;&nbsp; `condition:`                         |  Optional  | Show this option when the boolean or complete expression evaluates to `true`. Defaults to `true`.
+&nbsp;&nbsp;&nbsp; `validation:`                        |  Optional  | Boolean or complete expression checking the stored value. Defaults to `true`.
+&nbsp;&nbsp;&nbsp; `validation-message:`                |  Optional  | Diagnostic for a failed validation. Supports expression expansion.
+&nbsp;&nbsp;&nbsp; `format:`                            |  Optional  | Initial number format, `decimal` or `hex`. By default the numeric default supplies the format, otherwise decimal is used.
+&nbsp;&nbsp;&nbsp; `range:`                             |  Optional  | Inclusive bounds for a number option (display units) or the numeric choices of an enum. Each endpoint can be a [JavaScript expression](#string-expansion).
+&nbsp;&nbsp;&nbsp; `values:`                            |  Required for enum | Sequence of choices or an expression that returns the sequence.
 &nbsp;&nbsp;&nbsp; `path-type:`                         |  Optional  | Only valid if `type:` is `file`. Possible values: `absolute` or `relative` (default).
 &nbsp;&nbsp;&nbsp; `default:`                           |  Optional  | Default value (or enum name) for user interface when no value given in csolution.yml.
-&nbsp;&nbsp;&nbsp; `scale:`                             |  Optional  | The value in csolution.yml value is multiplied by the scale factor.
+&nbsp;&nbsp;&nbsp; `scale:`                             |  Optional  | Multiply the displayed number by this factor when writing the YAML value.
 
-`values:`                                               |            | Content
-:-------------------------------------------------------|:-----------|:------------------------------------
-`- name:`                                               |**Required**| Label text for the option in the user interface.
-&nbsp;&nbsp;&nbsp; `value:`                             |  Optional  | Value used for the enum name in csolution.yml file. If empty, `name` is used as `value`.
-&nbsp;&nbsp;&nbsp; `description:`                       |  Optional  | Descriptive text (hover over or sub-text in dialog).
+Enum choices can be scalar values such as `[stdio, server, file]` or objects with the following keys.
+Each object must supply `name`, `value`, or both.
 
-**Example**
+`values:` | Content
+:---------|:-------
+`name:` | Display label. When omitted, the UI displays the stored value as text.
+`value:` | Value written to the solution. When omitted, the UI writes the name.
+`description:` | Optional explanatory text for the choice.
+
+For example, `{ value: 0 }` displays `0` and writes a number. A choice such as
+`{ name: TCP server, value: server }` displays **TCP server** and writes `server`.
+
+#### Ranges on enum options
+
+An enum's `range` filters its choices by numeric value, including values written as numeric strings. Both endpoints
+are inclusive and can be JavaScript expressions. Symbolic choices such as `auto` remain available. If a range change
+excludes the stored choice, the UI displays that value with a warning until the user selects an allowed choice.
+
+For example, with an upper bound of 64, this option offers `auto`, 16, 32, and 64.
+
+```yml
+- name: Buffer size (KiB)
+  yml-node: buffer-size
+  type: enum
+  values: [auto, 16, 32, 64, 128]
+  range: [16, '${{ config.defaults.maxBufferKiB ?? 64 }}']
+```
+
+#### Option conditions and validation
+
+An option is visible when its `condition` evaluates to `true`. For a visible option, any `validation` result
+other than `true` indicates an invalid value. The diagnostic is `validation-message`, or “Invalid value.” if omitted.
+
+In this RTT example, **TCP port** applies only to the two server modes and must be between 1 and 65535.
+
+```yml
+- section: Channel
+  yml-node: { name: channel, kind: sequence }
+  options:
+    - name: Number
+      yml-node: number  # RTT channel[].number
+      type: number
+      default: ${{ Math.max(-1, ...siblings.map(ch => Number(ch.number ?? -1)).filter(Number.isSafeInteger)) + 1 }}
+    - name: Mode
+      yml-node: mode
+      type: enum
+      values: [stdio, server, systemview-server]
+      default: "${{ siblings.some(ch => ch.mode === 'stdio') ? 'server' : 'stdio' }}"
+    - name: TCP port
+      yml-node: port
+      type: number
+      range: [1, 65535]
+      condition: ${{ ['server', 'systemview-server'].includes(entry.mode) }}
+      validation: ${{ value >= 1 && value <= 65535 }}
+      validation-message: Enter a TCP port between 1 and 65535.
+```
+
+#### Number formats
+
+Number options accept decimal input and unsigned hexadecimal integers prefixed with `0x`.
+A default such as `default: 0x20000000` selects hexadecimal display for an unset field.
+Use `format: hex` or `format: decimal` to specify the initial format explicitly, including for an optional address
+without a default. A stored number's radix takes precedence. For example, an unscaled address stored as
+`0x000000FF` retains its spelling across reloads. Entering `255` changes it to decimal, even though the value is equal.
+Stepping preserves the radix. Clearing a number removes the stored key and shows the default or an empty field.
+
+#### String Expansion
+
+Section and option declarations support JavaScript expressions using `${{ expression }}`.
+A complete expression may supply a typed property such as a numeric `scale`, a two-element `range`,
+or a whole list of options or subsections. Quote expressions containing YAML punctuation when needed.
+The `condition` field accepts a boolean or a complete expression; only boolean `true` makes the section available.
+
+Expressions can read the following data:
+
+Data         | Content
+:------------|:------------------------------------
+`config`     | Effective `debugger:` settings of the active target-set, including unsaved edits and visible option defaults in storage units. For example, `config.protocol` gives the current protocol.
+`config.defaults` | The selected adapter's top-level `defaults:` mapping, or an empty object when omitted. For example, `config.defaults.protocol` gives the registry default.
+`device`     | Complete device metadata returned by `GetDeviceInfo`, using the PDSC hierarchy.
+`processors` | Processor records used by the active projects and images, falling back to all device processors when none are selected, or one unnamed record when names are unavailable.
+`entry`      | In an option's `condition` or `validation`, the current YAML mapping. For example, `entry.mode` reads the mode of the current RTT channel.
+`siblings`   | In an option's `condition` or `validation`, the array of entries in the same sequence, including `entry`. For a standalone mapping, the array contains only `entry`. When a repeatable section adds an entry, its option defaults can read `siblings` to inspect the existing entries.
+`value`      | In an option's `condition` or `validation`, the value at the option's `yml-node` in `entry`, or `undefined` if the key is absent. Numeric options expose a number in storage units for both decimal and hexadecimal input.
+
+A complete expression retains its result type; expressions embedded in text produce a string.
+When an expression in a section's `yml-node.value` returns an array, it creates one section per unique value. Property paths through arrays, such as
+`${{ processors.name }}`, create one section per record and keep its other properties available in that section.
+
+For example, a processor subsection can declare:
+
+```yml
+- section: '${{ processors.name }}'
+  description: 'Debugger protocol: ${{ config.protocol }}'
+  yml-node:
+    name: pname
+    value: '${{ processors.name }}' # Repeat this whole subsection for each processor name.
+    optional: true
+  options: []
+```
+
+#### Examples
 
 ![Debug Adapter User Interface](./images/DebugAdapter.png "Debug Adapter User Interface")
 
@@ -505,12 +637,12 @@ debug-adapters:
   - name: "CMSIS-DAP@pyOCD"
     alias-name: ["CMSIS-DAP", "DAP-Link"] # alternative names that map to this debug adapter
     template: CMSIS-DAP-pyOCD.adapter.json # template file
-    defaults: # this section is only used by csolution to provide default values when settings are missing
+    defaults: # adapter defaults are available to UI expressions through config.defaults
       gdbserver:
         active: # add gdbserver: node under debugger: in cbuild-run.yml
         port: 3333
       protocol: swd
-      clock: 1000
+      clock: 10000000
     user-interface:  # this section is only used by the UI to display and edit settings
       - section: Debug Interface
         description: Interface configuration for the debug port
@@ -519,8 +651,103 @@ debug-adapters:
           description: Trace configuration   # hover over text
           yml-node: clock          # node entry in csolution.yml
           type: number             # type of value
-          range: [10, 5000]        # valid range
-          default: 1000            # default value if not specified anywhere
+          range: [10, 30000]       # valid range
+          scale: 1000              # store clock in Hz
+          default: ${{ Math.trunc(config.defaults.clock / 1000) }}  # display whole kHz
+        - name: Protocol
+          yml-node: protocol
+          type: enum
+          values: 
+            - name: JTAG
+              value: jtag
+            - name: SWD
+              value: swd
+          default: ${{ config.defaults.protocol }}
+      - section: Trace
+        description: Trace configuration   # hover over text
+        yml-node:
+          name: trace
+          kind: sequence
+        subsections:
+          - section: Serial Wire
+            yml-node:
+              name: swo-uart
+              select:
+                node: mode
+                selected: [file, server]
+                unselected: off
+            usage: addable
+            select: true
+            options:
+              - name: Input Clock (kHz)
+                yml-node: input-clock
+                type: number
+                scale: 1000
+                default: 0
+                range: [0, 120000]
+            condition: ${{ device.trace.serialwire && config.protocol === "swd" }}
+            condition-message: Serial Wire trace requires device support and SWD.
+          - section: ${{ device.trace.tracebuffer.name || "Trace Buffer" }}
+            yml-node:
+              name: trace-buffer
+              select:
+                node: mode
+                selected: [file, server]
+                unselected: off
+              value: ${{ device.trace.tracebuffer.name }}
+            usage: addable
+            select: true
+            options: []
+      - section: Standard I/O
+        description: Serial input/output via semihosting or RTT channel 0
+        yml-node:
+          name: stdio
+          kind: sequence
+        select: false
+        options: []
+        subsections:
+          - section: ${{ processors.name }}
+            yml-node:
+              name: pname
+              value: ${{ processors.name }}
+              optional: true
+            collapsible: false
+            options:
+              - name: Standard I/O Mode
+                description: Configure Serial I/O redirect
+                yml-node: mode
+                type: enum
+                default: monitor
+                values:
+                  - name: Telnet Server
+                    value: server
+                    description:  Serial I/O to Telnet server port
+                  - name: Debug Console
+                    value: console
+                    description:  Serial output to console (Debug console in VS Code)
+                  - name: Serial Monitor
+                    value: monitor
+                    description:  Serial I/O via TCP/IP port to VS Code Serial Monitor
+                  - name: Text File
+                    value: file
+                    description:  Serial output to file (default ./out/<solution-name>+<target-type>.<pname>.out)
+                  - name: Disabled
+                    value: off
+                    description:  Serial I/O disabled
+
+  - name: "J-Link Server"
+    template: JLink.adapter.json
+    user-interface:
+      - section: Debug Interface
+        description: Interface configuration for the debug port
+        options:
+        - name: Clock (kHz)       # UI display
+          description: JTAG/SWO clock frequency   # hover over text
+          yml-node: clock          # node entry in csolution.yml
+          type: number             # type of value
+          range: [10, 50000]       # valid range
+          scale: 1000              # store clock in Hz
+          default: 4000            # default value if not specified anywhere
         - name: Protocol
           yml-node: protocol
           type: enum
@@ -532,89 +759,34 @@ debug-adapters:
           default: swd
       - section: Trace
         description: Trace configuration   # hover over text
-        yml-node: trace                    # when a yml node is given options are under this section
-        select: off
-        options:
-          - name: Clock (kHz)
-            yml-node: trace-clock
-            type: number
-            range: [10, 200000] # 10 kHz .. 200 MHz
-            default: 12000
-          - name: Mode
-            yml-node: trace-port
-            type: enum
-            values: 
-              - name: UART                 # UART is also used as value
-                description: SWO configured for UART protocol
-              - name: Manchester
-                value: Man
-                description: SWO configured for Manchester protocol
-              - name: Trace Port 4
-                value: TP4
-                description: Connection via 4-bit Trace port
-            default: UART
-      - section: Standard I/O
-        description: Serial input/output via semihosting or RTT channel 0
-        yml-node: stdio
-        select: on
-        pname-options:
-        options:
-          - name: Standard I/O Mode
-            description: Configure Serial I/O redirect
-            yml-node: mode
-            type: enum
-            default: monitor
-            values:
-              - name: Telnet Server
-                value: server
-                description:  Serial I/O to Telnet server port
-              - name: Debug Console
-                value: console
-                description:  Serial output to console (Debug console in VS Code)
-              - name: Serial Monitor
-                value: monitor
-                description:  Serial I/O via TCP/IP port to VS Code Serial Monitor
-              - name: Text File
-                value: file
-                description:  Serial output to file (default ./out/<solution-name>+<target-type>.<pname>.out)
-              - name: Disabled
-                value: off
-                description:  Serial I/O disabled
- 
-  - name: "J-Link Server"
-    user-interface:
-      - section: Debug Interface
-        description: Interface configuration for the debug port
-        options:
-        - name: Clock (kHz)       # UI display
-          description: JTAG/SWO clock frequency   # hover over text
-          yml-node: clock          # node entry in csolution.yml
-          type: number             # type of value
-          range: [10, 5000]        # valid range
-          default: 4000            # default value if not specified anywhere
-        - name: Protocol
-          yml-node: protocol
-          type: enum
-          values: 
-            - name: SWD
-              value: swd
-          default: SWD
-      - section: Trace
-        description: Trace configuration   # hover over text
-        yml-node: trace                    # only on/off option
-        select: off
-        options:
-          - name: Mode
-            yml-node: trace-port
-            type: enum
-            values:
-              - name: UART
-            default: UART
+        yml-node:
+          name: trace
+          kind: sequence
+        options: []
+        subsections:
+          - section: Serial Wire
+            yml-node:
+              name: swo-uart
+              select:
+                node: mode
+                selected: server
+                unselected: off
+            usage: addable
+            select: true
+            options:
+              - name: Input Clock (kHz)
+                yml-node: input-clock
+                type: number
+                scale: 1000
+                default: 0
+                range: [0, 10000]
+            condition: ${{ device.trace.serialwire && config.protocol === "swd" }}
+            condition-message: Serial Wire trace requires device support and SWD.
 
   - name: "Keil uVision"
     template: uVision.adapter.json # template file
     defaults:
-      uv4: "C:\\Keil_v5\\UV4\\UV4.exe"
+      uv4: "${env:LOCALAPPDATA}/Keil_v5/UV4/UV4.exe"
       args: []
     user-interface:  # this section is only used by the UI to display and edit settings
       - section: Setup
@@ -624,5 +796,6 @@ debug-adapters:
           description: Absolute path to uVision executable
           yml-node: uv4            # node entry in csolution.yml
           type: file               # type of value
-          default: "C:\\Keil_v5\\UV4\\UV4.exe"
+          path-type: absolute
+          default: "${env:LOCALAPPDATA}/Keil_v5/UV4/UV4.exe"
 ```
