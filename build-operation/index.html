@@ -135,6 +135,18 @@
     <li class="toctree-l2"><a class="reference internal" href="#debug-adapter-integration">Debug Adapter Integration</a>
         <ul>
     <li class="toctree-l3"><a class="reference internal" href="#user-interface">User Interface</a>
+        <ul>
+    <li class="toctree-l4"><a class="reference internal" href="#ranges-on-enum-options">Ranges on enum options</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#option-conditions-and-validation">Option conditions and validation</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#number-formats">Number formats</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#string-expansion">String Expansion</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#examples">Examples</a>
+    </li>
+        </ul>
     </li>
         </ul>
     </li>
@@ -747,7 +759,7 @@ add_custom_command(OUTPUT ${OUTPUT} DEPENDS ${INPUT}
 <tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>template:</code></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Used only by the <a href="https://marketplace.visualstudio.com/items?itemName=Arm.cmsis-csolution">VS Code CMSIS Solution</a> extension for configuration.</td>
+<td style="text-align: left;">Required for the <a href="https://marketplace.visualstudio.com/items?itemName=Arm.cmsis-csolution">VS Code CMSIS Solution</a> extension to load this adapter.</td>
 </tr>
 <tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>defaults:</code></td>
@@ -800,7 +812,7 @@ add_custom_command(OUTPUT ${OUTPUT} DEPENDS ${INPUT}
       clock: 10000000
 
   - name: &quot;J-Link Server&quot;
-    template: jlink.adapter.json              # template file
+    template: JLink.adapter.json              # template file
     defaults:                                 # default values to use when nowhere specified
       gdbserver:
         active:                               # add gdbserver: node under debugger: in cbuild-run.yml
@@ -815,8 +827,8 @@ add_custom_command(OUTPUT ${OUTPUT} DEPENDS ${INPUT}
     template: uVision.adapter.json            # template file
 </code></pre>
 <h3 id="user-interface">User Interface</h3>
-<p>The file <code>debug-adapters.yml</code> also contains the information for the user interface that is available in the VS Code CMSIS Solution extension.
-The options are added </p>
+<p>The file <code>debug-adapters.yml</code> also contains the information for the user interface that is available in the VS Code CMSIS Solution extension.</p>
+<p>The following keys declare its sections:</p>
 <table>
 <thead>
 <tr>
@@ -828,8 +840,8 @@ The options are added </p>
 <tbody>
 <tr>
 <td style="text-align: left;"><code>- section:</code></td>
-<td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Label text for configuration section.</td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Section label; omitted, null, or empty labels hide the heading.</td>
 </tr>
 <tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>description:</code></td>
@@ -837,9 +849,19 @@ The options are added </p>
 <td style="text-align: left;">Hover over text.</td>
 </tr>
 <tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>condition:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Boolean or <a href="#string-expansion">JavaScript expression</a> controlling availability. Defaults to <code>true</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>condition-message:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Warning shown when a configured section's condition is false.</td>
+</tr>
+<tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>yml-node:</code></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">If present, options are under this group node in the <code>debugger:</code> section.</td>
+<td style="text-align: left;">Group node under <code>debugger:</code>, as a name or the mapping described below.</td>
 </tr>
 <tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>select:</code></td>
@@ -847,20 +869,101 @@ The options are added </p>
 <td style="text-align: left;">If present, the section can be enabled. Applies to all options.</td>
 </tr>
 <tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>collapsible:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Allow content sections to collapse; defaults to <code>true</code>. Unlabeled sections stay expanded.</td>
+</tr>
+<tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>options:</code></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">List of available options.</td>
+<td style="text-align: left;">List of available options. A grouping section may omit this list.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>subsections:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Nested sections using the same declaration format.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>subsections-layout:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Show children in <code>content</code> (default) or as nested <code>navigation</code> entries.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>usage:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Marks a subsection as dynamically <code>addable</code>, already <code>added</code>, or statically <code>fixed</code> (default).</td>
 </tr>
 <tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>pname-options:</code></td>
-<td style="text-align: left;">Optional</td>
-<td style="text-align: left;">List of available options that are repeated for each pname.</td>
+<td style="text-align: left;">Deprecated</td>
+<td style="text-align: left;">Repeat options per processor; use <code>subsections:</code> with <code>yml-node.value: '${{ processors.name }}'</code> instead.</td>
 </tr>
 </tbody>
 </table>
+<p>The section-level <code>yml-node:</code> also accepts a mapping:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;"><code>yml-node:</code></th>
+<th style="text-align: left;"></th>
+<th style="text-align: left;">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>name:</code></td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">Group node name, or marker name identifying a sequence entry.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>kind:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Container kind: <code>map</code> (default) or <code>sequence</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>value:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Entry marker value; an array expands into one section per value. Null markers are retained by default.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>optional:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Omit the marker when its <code>value:</code> is null or empty. Defaults to <code>false</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>select:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Bind the section's enabled state to a stored option instead of node presence.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <code>node:</code></td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">Option name holding the enabled state.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <code>selected:</code></td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">Enabled value or non-empty list of aliases; the first value is written.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <code>unselected:</code></td>
+<td style="text-align: left;"><strong>Required</strong></td>
+<td style="text-align: left;">Disabled value or non-empty list of aliases; the first value is written.</td>
+</tr>
+</tbody>
+</table>
+<p>Non-collapsible subsection labels can share a column beside their controls when every sibling is a leaf with one to
+three visible options and the pane is wide enough. In the example below, <strong>Connection</strong> has three options and <strong>Server</strong> has one.</p>
+<p><img alt="Connection and Server headings beside their controls" src="../images/DebugAdapterSubsectionsInline.png" /></p>
+<p>Adding a fourth visible option to <strong>Connection</strong> moves both headings above their controls.
+A nested or repeatable subsection also gives every sibling its own heading row.</p>
+<p><img alt="Connection and Server headings above their controls after adding Timeout to Connection" src="../images/DebugAdapterSubsectionsStacked.png" /></p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>When a <code>section:</code> is disabled all nodes are removed from the <code>csolution.yml</code> file.</p>
+<p>Disabling a section removes its node from <code>csolution.yml</code>, unless <code>yml-node.select</code> writes an unselected value.
+With <code>selected: [file, server]</code>, both values enable the switch. Turning it on writes <code>file</code>.
+Declare a separate mode option if users need to choose <code>server</code>.
+Configured sections whose condition becomes false are retained and can be disabled or removed.</p>
 </div>
 <table>
 <thead>
@@ -892,14 +995,34 @@ The options are added </p>
 <td style="text-align: left;">Type (enum: value list, number: value, string: name, file: name).</td>
 </tr>
 <tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>condition:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Show this option when the boolean or complete expression evaluates to <code>true</code>. Defaults to <code>true</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>validation:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Boolean or complete expression checking the stored value. Defaults to <code>true</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>validation-message:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Diagnostic for a failed validation. Supports expression expansion.</td>
+</tr>
+<tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>format:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Initial number format, <code>decimal</code> or <code>hex</code>. By default the numeric default supplies the format, otherwise decimal is used.</td>
+</tr>
+<tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>range:</code></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Value range for type int.</td>
+<td style="text-align: left;">Inclusive bounds for a number option (display units) or the numeric choices of an enum. Each endpoint can be a <a href="#string-expansion">JavaScript expression</a>.</td>
 </tr>
 <tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>values:</code></td>
-<td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Value list for type enum.</td>
+<td style="text-align: left;">Required for enum</td>
+<td style="text-align: left;">Sequence of choices or an expression that returns the sequence.</td>
 </tr>
 <tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>path-type:</code></td>
@@ -914,37 +1037,135 @@ The options are added </p>
 <tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>scale:</code></td>
 <td style="text-align: left;">Optional</td>
-<td style="text-align: left;">The value in csolution.yml value is multiplied by the scale factor.</td>
+<td style="text-align: left;">Multiply the displayed number by this factor when writing the YAML value.</td>
 </tr>
 </tbody>
 </table>
+<p>Enum choices can be scalar values such as <code>[stdio, server, file]</code> or objects with the following keys.
+Each object must supply <code>name</code>, <code>value</code>, or both.</p>
 <table>
 <thead>
 <tr>
 <th style="text-align: left;"><code>values:</code></th>
-<th style="text-align: left;"></th>
 <th style="text-align: left;">Content</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><code>- name:</code></td>
-<td style="text-align: left;"><strong>Required</strong></td>
-<td style="text-align: left;">Label text for the option in the user interface.</td>
+<td style="text-align: left;"><code>name:</code></td>
+<td style="text-align: left;">Display label. When omitted, the UI displays the stored value as text.</td>
 </tr>
 <tr>
-<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>value:</code></td>
-<td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Value used for the enum name in csolution.yml file. If empty, <code>name</code> is used as <code>value</code>.</td>
+<td style="text-align: left;"><code>value:</code></td>
+<td style="text-align: left;">Value written to the solution. When omitted, the UI writes the name.</td>
 </tr>
 <tr>
-<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>description:</code></td>
-<td style="text-align: left;">Optional</td>
-<td style="text-align: left;">Descriptive text (hover over or sub-text in dialog).</td>
+<td style="text-align: left;"><code>description:</code></td>
+<td style="text-align: left;">Optional explanatory text for the choice.</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Example</strong></p>
+<p>For example, <code>{ value: 0 }</code> displays <code>0</code> and writes a number. A choice such as
+<code>{ name: TCP server, value: server }</code> displays <strong>TCP server</strong> and writes <code>server</code>.</p>
+<h4 id="ranges-on-enum-options">Ranges on enum options</h4>
+<p>An enum's <code>range</code> filters its choices by numeric value, including values written as numeric strings. Both endpoints
+are inclusive and can be JavaScript expressions. Symbolic choices such as <code>auto</code> remain available. If a range change
+excludes the stored choice, the UI displays that value with a warning until the user selects an allowed choice.</p>
+<p>For example, with an upper bound of 64, this option offers <code>auto</code>, 16, 32, and 64.</p>
+<pre><code class="language-yml">- name: Buffer size (KiB)
+  yml-node: buffer-size
+  type: enum
+  values: [auto, 16, 32, 64, 128]
+  range: [16, '${{ config.defaults.maxBufferKiB ?? 64 }}']
+</code></pre>
+<h4 id="option-conditions-and-validation">Option conditions and validation</h4>
+<p>An option is visible when its <code>condition</code> evaluates to <code>true</code>. For a visible option, any <code>validation</code> result
+other than <code>true</code> indicates an invalid value. The diagnostic is <code>validation-message</code>, or “Invalid value.” if omitted.</p>
+<p>In this RTT example, <strong>TCP port</strong> applies only to the two server modes and must be between 1 and 65535.</p>
+<pre><code class="language-yml">- section: Channel
+  yml-node: { name: channel, kind: sequence }
+  options:
+    - name: Number
+      yml-node: number  # RTT channel[].number
+      type: number
+      default: ${{ Math.max(-1, ...siblings.map(ch =&gt; Number(ch.number ?? -1)).filter(Number.isSafeInteger)) + 1 }}
+    - name: Mode
+      yml-node: mode
+      type: enum
+      values: [stdio, server, systemview-server]
+      default: &quot;${{ siblings.some(ch =&gt; ch.mode === 'stdio') ? 'server' : 'stdio' }}&quot;
+    - name: TCP port
+      yml-node: port
+      type: number
+      range: [1, 65535]
+      condition: ${{ ['server', 'systemview-server'].includes(entry.mode) }}
+      validation: ${{ value &gt;= 1 &amp;&amp; value &lt;= 65535 }}
+      validation-message: Enter a TCP port between 1 and 65535.
+</code></pre>
+<h4 id="number-formats">Number formats</h4>
+<p>Number options accept decimal input and unsigned hexadecimal integers prefixed with <code>0x</code>.
+A default such as <code>default: 0x20000000</code> selects hexadecimal display for an unset field.
+Use <code>format: hex</code> or <code>format: decimal</code> to specify the initial format explicitly, including for an optional address
+without a default. A stored number's radix takes precedence. For example, an unscaled address stored as
+<code>0x000000FF</code> retains its spelling across reloads. Entering <code>255</code> changes it to decimal, even though the value is equal.
+Stepping preserves the radix. Clearing a number removes the stored key and shows the default or an empty field.</p>
+<h4 id="string-expansion">String Expansion</h4>
+<p>Section and option declarations support JavaScript expressions using <code>${{ expression }}</code>.
+A complete expression may supply a typed property such as a numeric <code>scale</code>, a two-element <code>range</code>,
+or a whole list of options or subsections. Quote expressions containing YAML punctuation when needed.
+The <code>condition</code> field accepts a boolean or a complete expression; only boolean <code>true</code> makes the section available.</p>
+<p>Expressions can read the following data:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Data</th>
+<th style="text-align: left;">Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>config</code></td>
+<td style="text-align: left;">Effective <code>debugger:</code> settings of the active target-set, including unsaved edits and visible option defaults in storage units. For example, <code>config.protocol</code> gives the current protocol.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>config.defaults</code></td>
+<td style="text-align: left;">The selected adapter's top-level <code>defaults:</code> mapping, or an empty object when omitted. For example, <code>config.defaults.protocol</code> gives the registry default.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>device</code></td>
+<td style="text-align: left;">Complete device metadata returned by <code>GetDeviceInfo</code>, using the PDSC hierarchy.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>processors</code></td>
+<td style="text-align: left;">Processor records used by the active projects and images, falling back to all device processors when none are selected, or one unnamed record when names are unavailable.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>entry</code></td>
+<td style="text-align: left;">In an option's <code>condition</code> or <code>validation</code>, the current YAML mapping. For example, <code>entry.mode</code> reads the mode of the current RTT channel.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>siblings</code></td>
+<td style="text-align: left;">In an option's <code>condition</code> or <code>validation</code>, the array of entries in the same sequence, including <code>entry</code>. For a standalone mapping, the array contains only <code>entry</code>. When a repeatable section adds an entry, its option defaults can read <code>siblings</code> to inspect the existing entries.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>value</code></td>
+<td style="text-align: left;">In an option's <code>condition</code> or <code>validation</code>, the value at the option's <code>yml-node</code> in <code>entry</code>, or <code>undefined</code> if the key is absent. Numeric options expose a number in storage units for both decimal and hexadecimal input.</td>
+</tr>
+</tbody>
+</table>
+<p>A complete expression retains its result type; expressions embedded in text produce a string.
+When an expression in a section's <code>yml-node.value</code> returns an array, it creates one section per unique value. Property paths through arrays, such as
+<code>${{ processors.name }}</code>, create one section per record and keep its other properties available in that section.</p>
+<p>For example, a processor subsection can declare:</p>
+<pre><code class="language-yml">- section: '${{ processors.name }}'
+  description: 'Debugger protocol: ${{ config.protocol }}'
+  yml-node:
+    name: pname
+    value: '${{ processors.name }}' # Repeat this whole subsection for each processor name.
+    optional: true
+  options: []
+</code></pre>
+<h4 id="examples">Examples</h4>
 <p><img alt="Debug Adapter User Interface" src="../images/DebugAdapter.png" title="Debug Adapter User Interface" /></p>
 <pre><code class="language-yml">solution:
    :
@@ -964,12 +1185,12 @@ The options are added </p>
   - name: &quot;CMSIS-DAP@pyOCD&quot;
     alias-name: [&quot;CMSIS-DAP&quot;, &quot;DAP-Link&quot;] # alternative names that map to this debug adapter
     template: CMSIS-DAP-pyOCD.adapter.json # template file
-    defaults: # this section is only used by csolution to provide default values when settings are missing
+    defaults: # adapter defaults are available to UI expressions through config.defaults
       gdbserver:
         active: # add gdbserver: node under debugger: in cbuild-run.yml
         port: 3333
       protocol: swd
-      clock: 1000
+      clock: 10000000
     user-interface:  # this section is only used by the UI to display and edit settings
       - section: Debug Interface
         description: Interface configuration for the debug port
@@ -978,8 +1199,103 @@ The options are added </p>
           description: Trace configuration   # hover over text
           yml-node: clock          # node entry in csolution.yml
           type: number             # type of value
-          range: [10, 5000]        # valid range
-          default: 1000            # default value if not specified anywhere
+          range: [10, 30000]       # valid range
+          scale: 1000              # store clock in Hz
+          default: ${{ Math.trunc(config.defaults.clock / 1000) }}  # display whole kHz
+        - name: Protocol
+          yml-node: protocol
+          type: enum
+          values: 
+            - name: JTAG
+              value: jtag
+            - name: SWD
+              value: swd
+          default: ${{ config.defaults.protocol }}
+      - section: Trace
+        description: Trace configuration   # hover over text
+        yml-node:
+          name: trace
+          kind: sequence
+        subsections:
+          - section: Serial Wire
+            yml-node:
+              name: swo-uart
+              select:
+                node: mode
+                selected: [file, server]
+                unselected: off
+            usage: addable
+            select: true
+            options:
+              - name: Input Clock (kHz)
+                yml-node: input-clock
+                type: number
+                scale: 1000
+                default: 0
+                range: [0, 120000]
+            condition: ${{ device.trace.serialwire &amp;&amp; config.protocol === &quot;swd&quot; }}
+            condition-message: Serial Wire trace requires device support and SWD.
+          - section: ${{ device.trace.tracebuffer.name || &quot;Trace Buffer&quot; }}
+            yml-node:
+              name: trace-buffer
+              select:
+                node: mode
+                selected: [file, server]
+                unselected: off
+              value: ${{ device.trace.tracebuffer.name }}
+            usage: addable
+            select: true
+            options: []
+      - section: Standard I/O
+        description: Serial input/output via semihosting or RTT channel 0
+        yml-node:
+          name: stdio
+          kind: sequence
+        select: false
+        options: []
+        subsections:
+          - section: ${{ processors.name }}
+            yml-node:
+              name: pname
+              value: ${{ processors.name }}
+              optional: true
+            collapsible: false
+            options:
+              - name: Standard I/O Mode
+                description: Configure Serial I/O redirect
+                yml-node: mode
+                type: enum
+                default: monitor
+                values:
+                  - name: Telnet Server
+                    value: server
+                    description:  Serial I/O to Telnet server port
+                  - name: Debug Console
+                    value: console
+                    description:  Serial output to console (Debug console in VS Code)
+                  - name: Serial Monitor
+                    value: monitor
+                    description:  Serial I/O via TCP/IP port to VS Code Serial Monitor
+                  - name: Text File
+                    value: file
+                    description:  Serial output to file (default ./out/&lt;solution-name&gt;+&lt;target-type&gt;.&lt;pname&gt;.out)
+                  - name: Disabled
+                    value: off
+                    description:  Serial I/O disabled
+
+  - name: &quot;J-Link Server&quot;
+    template: JLink.adapter.json
+    user-interface:
+      - section: Debug Interface
+        description: Interface configuration for the debug port
+        options:
+        - name: Clock (kHz)       # UI display
+          description: JTAG/SWO clock frequency   # hover over text
+          yml-node: clock          # node entry in csolution.yml
+          type: number             # type of value
+          range: [10, 50000]       # valid range
+          scale: 1000              # store clock in Hz
+          default: 4000            # default value if not specified anywhere
         - name: Protocol
           yml-node: protocol
           type: enum
@@ -991,89 +1307,34 @@ The options are added </p>
           default: swd
       - section: Trace
         description: Trace configuration   # hover over text
-        yml-node: trace                    # when a yml node is given options are under this section
-        select: off
-        options:
-          - name: Clock (kHz)
-            yml-node: trace-clock
-            type: number
-            range: [10, 200000] # 10 kHz .. 200 MHz
-            default: 12000
-          - name: Mode
-            yml-node: trace-port
-            type: enum
-            values: 
-              - name: UART                 # UART is also used as value
-                description: SWO configured for UART protocol
-              - name: Manchester
-                value: Man
-                description: SWO configured for Manchester protocol
-              - name: Trace Port 4
-                value: TP4
-                description: Connection via 4-bit Trace port
-            default: UART
-      - section: Standard I/O
-        description: Serial input/output via semihosting or RTT channel 0
-        yml-node: stdio
-        select: on
-        pname-options:
-        options:
-          - name: Standard I/O Mode
-            description: Configure Serial I/O redirect
-            yml-node: mode
-            type: enum
-            default: monitor
-            values:
-              - name: Telnet Server
-                value: server
-                description:  Serial I/O to Telnet server port
-              - name: Debug Console
-                value: console
-                description:  Serial output to console (Debug console in VS Code)
-              - name: Serial Monitor
-                value: monitor
-                description:  Serial I/O via TCP/IP port to VS Code Serial Monitor
-              - name: Text File
-                value: file
-                description:  Serial output to file (default ./out/&lt;solution-name&gt;+&lt;target-type&gt;.&lt;pname&gt;.out)
-              - name: Disabled
-                value: off
-                description:  Serial I/O disabled
-
-  - name: &quot;J-Link Server&quot;
-    user-interface:
-      - section: Debug Interface
-        description: Interface configuration for the debug port
-        options:
-        - name: Clock (kHz)       # UI display
-          description: JTAG/SWO clock frequency   # hover over text
-          yml-node: clock          # node entry in csolution.yml
-          type: number             # type of value
-          range: [10, 5000]        # valid range
-          default: 4000            # default value if not specified anywhere
-        - name: Protocol
-          yml-node: protocol
-          type: enum
-          values: 
-            - name: SWD
-              value: swd
-          default: SWD
-      - section: Trace
-        description: Trace configuration   # hover over text
-        yml-node: trace                    # only on/off option
-        select: off
-        options:
-          - name: Mode
-            yml-node: trace-port
-            type: enum
-            values:
-              - name: UART
-            default: UART
+        yml-node:
+          name: trace
+          kind: sequence
+        options: []
+        subsections:
+          - section: Serial Wire
+            yml-node:
+              name: swo-uart
+              select:
+                node: mode
+                selected: server
+                unselected: off
+            usage: addable
+            select: true
+            options:
+              - name: Input Clock (kHz)
+                yml-node: input-clock
+                type: number
+                scale: 1000
+                default: 0
+                range: [0, 10000]
+            condition: ${{ device.trace.serialwire &amp;&amp; config.protocol === &quot;swd&quot; }}
+            condition-message: Serial Wire trace requires device support and SWD.
 
   - name: &quot;Keil uVision&quot;
     template: uVision.adapter.json # template file
     defaults:
-      uv4: &quot;C:\\Keil_v5\\UV4\\UV4.exe&quot;
+      uv4: &quot;${env:LOCALAPPDATA}/Keil_v5/UV4/UV4.exe&quot;
       args: []
     user-interface:  # this section is only used by the UI to display and edit settings
       - section: Setup
@@ -1083,7 +1344,8 @@ The options are added </p>
           description: Absolute path to uVision executable
           yml-node: uv4            # node entry in csolution.yml
           type: file               # type of value
-          default: &quot;C:\\Keil_v5\\UV4\\UV4.exe&quot;
+          path-type: absolute
+          default: &quot;${env:LOCALAPPDATA}/Keil_v5/UV4/UV4.exe&quot;
 </code></pre>
               
             </div>
