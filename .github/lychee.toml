@@ -34,10 +34,6 @@ scheme = ["http", "https", "file"]
 
 # Exclude links
 exclude = [
-  # GitHub intermittently returns 503 for valid links in CI.
-  # Remove this exclusion once the Markdown workflow uses a stable Lychee release
-  # that retries HTTP 5xx responses: https://github.com/lycheeverse/lychee/issues/2319
-  '^https?://github\.com/',
   # Exclude links as cookies needed to be accepted
   'https://developer.arm.com',
   'https://cmake.org/',
