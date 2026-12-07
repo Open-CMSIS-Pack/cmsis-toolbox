@@ -1,0 +1,21 @@
+solution:
+  packs:
+    - pack: ARM::Cortex_DFP
+
+  target-types:
+    - type: ARMCM0
+      device: ARMCM0
+      target-set:
+        - set:
+          images:
+            - project-context: native
+
+  projects:
+    - cmake:
+        source: native
+        preset:
+          configure: configure-firmware
+          build: build-debug
+        images:
+          - image: Debug/firmware.elf
+            type: elf

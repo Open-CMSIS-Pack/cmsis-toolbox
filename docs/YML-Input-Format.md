@@ -2264,6 +2264,7 @@ The `project:`, `west:`, and `cmake:` descriptors are mutually exclusive within 
 &nbsp;&nbsp;&nbsp; `generator:`                           |   Optional   | CMake generator to use for the build (default: `Ninja`).
 &nbsp;&nbsp;&nbsp; `configure:`                           |   Optional   | List of options for the CMake configure command; supports [variables](#variables) and [Access Sequences](#access-sequences).
 &nbsp;&nbsp;&nbsp; `target:`                              |   Optional   | CMake build target.
+&nbsp;&nbsp;&nbsp; `preset:`                              |   Optional   | Select CMake presets with both `configure:` and `build:` names.
 &nbsp;&nbsp;&nbsp; [`images:`](#cmake-images)             |   Optional   | List of output images produced by the CMake project.
 &nbsp;&nbsp;&nbsp; [`device:`](#device)                   |   Optional   | Specify the processor core for execution of the generated images (used in `*.cbuild-run.yml`).
 
@@ -2271,7 +2272,9 @@ The `project:`, `west:`, and `cmake:` descriptors are mutually exclusive within 
 
 The `images:` node lists the output images produced by the native CMake project. Each output type can be specified only once. The `image:` path supports [variables](#variables) and [Access Sequences](#access-sequences).
 
-Image paths that remain relative after expansion are relative to the context output directory. CMSIS-Toolbox records these files as build outputs but does not define how the native CMake project creates them.
+When `images:` is omitted, Toolbox uses `<project-id>.elf` in the build directory for projects that use configure options alone or a preset with a known single-config generator. Presets with a multi-config generator or a generator that Toolbox cannot determine require explicit `images:`.
+
+Image paths that remain relative after expansion are based on the configure preset's `binaryDir` in preset mode and on the CMSIS context output directory otherwise. Preset images must identify files inside `binaryDir`. Include the configuration subdirectory when CMake places the image there, for example `Debug/firmware.elf`.
 
 `images:`                                                 |              | Content
 :---------------------------------------------------------|:-------------|:------------------------------------
@@ -2279,6 +2282,28 @@ Image paths that remain relative after expansion are relative to the context out
 &nbsp;&nbsp;&nbsp; [`type:`](#type)                       | **Required** | Output image type: `elf`, `hex`, `bin`, or `lib`.
 
 The strings under `configure:` and `image:` are expanded for each context and may use variables from the active `build-type:` and `target-type:` along with [Access Sequences](#access-sequences) such as `$BuildType$`, `$TargetType$`, `$SolutionDir()$`, and `$OutDir()$`.
+
+#### CMake presets
+
+Use both preset names when selecting preset mode. The build preset's `configurePreset` must name the selected configure preset.
+
+Toolbox discovers `CMakePresets.json` and `CMakeUserPresets.json` in `source:` and follows their `include` entries recursively. CMake treats `CMakeUserPresets.json` as implicitly including `CMakePresets.json`. If the configure preset is defined in a separate file, include that file directly or indirectly from the file that defines the build preset. [CMake preset file includes](https://cmake.org/cmake/help/v3.31/manual/cmake-presets.7.html#includes)
+
+```yml
+  projects:
+    - cmake:
+        source: ./native
+        preset:
+          configure: configure-firmware
+          build: build-debug
+        images:
+          - image: Debug/firmware.elf
+            type: elf
+```
+
+See [Native CMake Project Integration](build-operation.md#native-cmake-project-integration) for how the presets control the build.
+
+#### CMake configure options
 
 **Example:**
 

@@ -5,3 +5,4 @@ pandas >= 2.2.2
 lxml >= 6.1.0
 html5lib >= 1.1
 beautifulsoup4 >= 4.12.3
+PyYAML >= 6.0
