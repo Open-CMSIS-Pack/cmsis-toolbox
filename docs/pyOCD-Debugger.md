@@ -196,8 +196,7 @@ debugger:
 
 The `rtt:` node configures the RTT features and the RTT channel usage. At least one RTT channel must be configured for each processor to enable the RTT capturing in pyOCD.
 
-!!! Note
-    RTT is currently only enabled when using the pyOCD [run command](#run). It will be added in future pyOCD versions to the [gdbserver](#gdbserver).
+RTT is available with pyOCD [`run`](#run) and [`gdbserver`](#gdbserver) commands.
 
 `rtt:`                                                |              | Description
 :-----------------------------------------------------|:-------------|:------------------------------------
