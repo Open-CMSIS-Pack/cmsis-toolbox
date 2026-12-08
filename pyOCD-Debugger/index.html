@@ -550,10 +550,7 @@ This chapter describes how to use the <a href="https://pyocd.io/">pyOCD</a> Debu
 <p><a href="https://www.segger.com/products/debug-probes/j-link/technology/about-real-time-transfer/">RTT</a> is a software component that implements real-time transfer channels from the target system to the pyOCD Debugger for multiple processors.</p>
 <p><img alt="Standard I/O Modes" src="../images/rtt.png" title="Standard I/O modes"/></p>
 <p>The <code>rtt:</code> node configures the RTT features and the RTT channel usage. At least one RTT channel must be configured for each processor to enable the RTT capturing in pyOCD.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>RTT is currently only enabled when using the pyOCD <a href="#run">run command</a>. It will be added in future pyOCD versions to the <a href="#gdbserver">gdbserver</a>.</p>
-</div>
+<p>RTT is available with pyOCD <a href="#run"><code>run</code></a> and <a href="#gdbserver"><code>gdbserver</code></a> commands.</p>
 <table>
 <thead>
 <tr>
