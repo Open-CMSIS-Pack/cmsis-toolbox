@@ -1134,7 +1134,7 @@ An explicit user-managed `*.dbgconf` configuration file can instead be specified
 
 ## Native CMake Build Integration
 
-Native CMake projects can be integrated into a *csolution project* without a `*.cproject.yml` file. The CMSIS-Toolbox configures and builds each project using the source directory, generator, configure options, and optional build target specified in the [`cmake:` node](YML-Input-Format.md#cmake-build).
+Native CMake projects can be integrated into a *csolution project* without a `*.cproject.yml` file. The [`cmake:` node](YML-Input-Format.md#cmake-build) selects a source directory. Projects can select a pair of CMake presets and supply a generator, configure options, and a build target.
 
 CMake projects are listed under `projects:` in the `*.csolution.yml` file and participate in the solution's `target-types:` and `build-types:`. Their declared output images are included in the generated [`*.cbuild-run.yml`](YML-CBuild-Format.md#run-and-debug-management) file and can therefore be combined with images from other project contexts for programming and debugging.
 
@@ -1149,7 +1149,7 @@ cbuild MySolution.csolution.yml --active DualCoreDevice --clean
 cbuild MySolution.csolution.yml --active DualCoreDevice --rebuild
 ```
 
-The native CMake project remains responsible for its `CMakeLists.txt`, toolchain setup, build targets, and generated files. Paths under `images:` identify outputs relative to the native project's context output directory.
+The native CMake project remains responsible for its `CMakeLists.txt`, toolchain setup, build targets, and generated files. Relative paths under `images:` are based on the native build directory in preset mode and on the CMSIS context output directory otherwise.
 
 **Example:**
 

@@ -1,0 +1,19 @@
+solution:
+  compiler: GCC
+  packs:
+    - pack: ARM::Cortex_DFP
+
+  target-types:
+    - type: ARMCM0
+      device: ARMCM0
+
+  projects:
+    - cmake:
+        source: legacy
+        generator: Ninja
+        configure:
+          - -DENABLE_LEGACY=ON
+        target: legacy-image
+        images:
+          - image: legacy.bin
+            type: bin

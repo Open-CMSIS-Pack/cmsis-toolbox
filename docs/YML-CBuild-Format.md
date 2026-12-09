@@ -754,6 +754,8 @@ For each native CMake project context a node `cmake:` is created in `*.cbuild.ym
 &nbsp;&nbsp;&nbsp; `generator:`                           |   Optional   | CMake generator used for the build.
 &nbsp;&nbsp;&nbsp; `configure:`                           |   Optional   | List of options for the CMake configure command.
 &nbsp;&nbsp;&nbsp; `target:`                              |   Optional   | CMake build target.
+&nbsp;&nbsp;&nbsp; `preset:`                              |   Optional   | Selected CMake `configure:` and `build:` preset names.
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; `binary-dir:`         | Generated in preset mode | Build directory resolved from the configure preset's `binaryDir`. A relative path is based on the `*.cbuild.yml` directory.
 &nbsp;&nbsp;&nbsp; `images:`                              |   Optional   | List of output images produced by the CMake project.
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; `- image:`           | **Required** | Path to the CMake build output image.
 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; `type:`  | **Required** | Output image type: `elf`, `hex`, `bin`, or `lib`.

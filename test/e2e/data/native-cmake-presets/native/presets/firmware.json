@@ -1,0 +1,33 @@
+{
+  "version": 4,
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/native builds/${presetName}",
+      "toolchainFile": "${sourceDir}/arm-gcc.cmake",
+      "cacheVariables": {
+        "CMAKE_C_FLAGS_DEBUG": "",
+        "CMAKE_DEFAULT_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "configure-firmware",
+      "inherits": "base"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "configurePreset": "configure-firmware",
+      "configuration": "Debug",
+      "targets": ["firmware"]
+    },
+    {
+      "name": "build-debug",
+      "inherits": "base"
+    }
+  ]
+}
