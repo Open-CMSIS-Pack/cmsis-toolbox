@@ -1433,7 +1433,7 @@ pyocd gdbserver --cbuild-run MyApplication+MyBoard.cbuild-run.yml         # star
 <p>The CMSIS-Toolbox creates the <code>.cmsis</code> directory in the <em>csolution project</em> directory and generates a default <code>*.dbgconf</code> file for each target, for example <code>.cmsis/MyApplication+MyBoard.dbgconf</code>. This file can be modified to reflect user settings.</p>
 <p>An explicit user-managed <code>*.dbgconf</code> configuration file can instead be specified using the <a href="../YML-Input-Format/#debugger"><code>debugger:</code> node</a> in the <code>*.csolution.yml</code> file.</p>
 <h2 id="native-cmake-build-integration">Native CMake Build Integration</h2>
-<p>Native CMake projects can be integrated into a <em>csolution project</em> without a <code>*.cproject.yml</code> file. The CMSIS-Toolbox configures and builds each project using the source directory, generator, configure options, and optional build target specified in the <a href="../YML-Input-Format/#cmake-build"><code>cmake:</code> node</a>.</p>
+<p>Native CMake projects can be integrated into a <em>csolution project</em> without a <code>*.cproject.yml</code> file. The <a href="../YML-Input-Format/#cmake-build"><code>cmake:</code> node</a> selects a source directory. Projects can select a pair of CMake presets and supply a generator, configure options, and a build target.</p>
 <p>CMake projects are listed under <code>projects:</code> in the <code>*.csolution.yml</code> file and participate in the solution's <code>target-types:</code> and <code>build-types:</code>. Their declared output images are included in the generated <a href="../YML-CBuild-Format/#run-and-debug-management"><code>*.cbuild-run.yml</code></a> file and can therefore be combined with images from other project contexts for programming and debugging.</p>
 <p>For each context, CMSIS-Toolbox expands <a href="../YML-Input-Format/#variables">variables</a> and <a href="../YML-Input-Format/#access-sequences">Access Sequences</a> to <code>configure:</code> arguments and <code>images:</code> paths. This allows the active build and target types to select native CMake settings and context-specific output files.</p>
 <p>The standard build commands also apply to native CMake project contexts:</p>
@@ -1442,7 +1442,7 @@ cbuild MySolution.csolution.yml --active DualCoreDevice
 cbuild MySolution.csolution.yml --active DualCoreDevice --clean
 cbuild MySolution.csolution.yml --active DualCoreDevice --rebuild
 </code></pre>
-<p>The native CMake project remains responsible for its <code>CMakeLists.txt</code>, toolchain setup, build targets, and generated files. Paths under <code>images:</code> identify outputs relative to the native project's context output directory.</p>
+<p>The native CMake project remains responsible for its <code>CMakeLists.txt</code>, toolchain setup, build targets, and generated files. Relative paths under <code>images:</code> are based on the native build directory in preset mode and on the CMSIS context output directory otherwise.</p>
 <p><strong>Example:</strong></p>
 <pre><code class="language-yml">solution:
   build-types:

@@ -272,6 +272,10 @@
         <ul>
     <li class="toctree-l4"><a class="reference internal" href="#cmake-images">CMake images:</a>
     </li>
+    <li class="toctree-l4"><a class="reference internal" href="#cmake-presets">CMake presets</a>
+    </li>
+    <li class="toctree-l4"><a class="reference internal" href="#cmake-configure-options">CMake configure options</a>
+    </li>
         </ul>
     </li>
         </ul>
@@ -4233,6 +4237,11 @@ the <code>%Instance%</code> with the instance number <code>n</code>.</p>
 <td style="text-align: left;">CMake build target.</td>
 </tr>
 <tr>
+<td style="text-align: left;">&nbsp;&nbsp;&nbsp; <code>preset:</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Select CMake presets with both <code>configure:</code> and <code>build:</code> names.</td>
+</tr>
+<tr>
 <td style="text-align: left;">&nbsp;&nbsp;&nbsp; <a href="#cmake-images"><code>images:</code></a></td>
 <td style="text-align: left;">Optional</td>
 <td style="text-align: left;">List of output images produced by the CMake project.</td>
@@ -4246,7 +4255,8 @@ the <code>%Instance%</code> with the instance number <code>n</code>.</p>
 </table>
 <h4 id="cmake-images">CMake <code>images:</code></h4>
 <p>The <code>images:</code> node lists the output images produced by the native CMake project. Each output type can be specified only once. The <code>image:</code> path supports <a href="#variables">variables</a> and <a href="#access-sequences">Access Sequences</a>.</p>
-<p>Image paths that remain relative after expansion are relative to the context output directory. CMSIS-Toolbox records these files as build outputs but does not define how the native CMake project creates them.</p>
+<p>When <code>images:</code> is omitted, Toolbox uses <code>&lt;project-id&gt;.elf</code> in the build directory for projects that use configure options alone or a preset with a known single-config generator. Presets with a multi-config generator or a generator that Toolbox cannot determine require explicit <code>images:</code>.</p>
+<p>Image paths that remain relative after expansion are based on the configure preset's <code>binaryDir</code> in preset mode and on the CMSIS context output directory otherwise. Preset images must identify files inside <code>binaryDir</code>. Include the configuration subdirectory when CMake places the image there, for example <code>Debug/firmware.elf</code>.</p>
 <table>
 <thead>
 <tr>
@@ -4269,6 +4279,21 @@ the <code>%Instance%</code> with the instance number <code>n</code>.</p>
 </tbody>
 </table>
 <p>The strings under <code>configure:</code> and <code>image:</code> are expanded for each context and may use variables from the active <code>build-type:</code> and <code>target-type:</code> along with <a href="#access-sequences">Access Sequences</a> such as <code>$BuildType$</code>, <code>$TargetType$</code>, <code>$SolutionDir()$</code>, and <code>$OutDir()$</code>.</p>
+<h4 id="cmake-presets">CMake presets</h4>
+<p>Use both preset names when selecting preset mode. The build preset's <code>configurePreset</code> must name the selected configure preset.</p>
+<p>Toolbox discovers <code>CMakePresets.json</code> and <code>CMakeUserPresets.json</code> in <code>source:</code> and follows their <code>include</code> entries recursively. CMake treats <code>CMakeUserPresets.json</code> as implicitly including <code>CMakePresets.json</code>. If the configure preset is defined in a separate file, include that file directly or indirectly from the file that defines the build preset. <a href="https://cmake.org/cmake/help/v3.31/manual/cmake-presets.7.html#includes">CMake preset file includes</a></p>
+<pre><code class="language-yml">  projects:
+    - cmake:
+        source: ./native
+        preset:
+          configure: configure-firmware
+          build: build-debug
+        images:
+          - image: Debug/firmware.elf
+            type: elf
+</code></pre>
+<p>See <a href="../build-operation/#native-cmake-project-integration">Native CMake Project Integration</a> for how the presets control the build.</p>
+<h4 id="cmake-configure-options">CMake configure options</h4>
 <p><strong>Example:</strong></p>
 <pre><code class="language-yml">  build-types:
     - type: Debug
