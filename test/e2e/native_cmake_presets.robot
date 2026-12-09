@@ -1,6 +1,7 @@
 *** Settings ***
 Documentation    Compare Toolbox native preset builds with direct CMake.
 Library          lib/native_cmake_presets.py
+Suite Setup      Install Cortex Device Pack
 
 *** Test Cases ***
 Native Preset Build Matches Direct CMake

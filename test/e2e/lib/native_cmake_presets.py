@@ -43,6 +43,10 @@ def _cmake_compiler(native):
     return Path(match[1])
 
 
+def install_cortex_device_pack():
+    _run(FIXTURE, "cpackget", "add", "ARM::Cortex_DFP", "--agree-embedded-license", "--no-dependencies")
+
+
 def compare_native_preset_builds():
     with tempfile.TemporaryDirectory(prefix="cmsis presets ") as temp:
         direct = _copy_fixture(temp, "direct") / "native"
