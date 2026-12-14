@@ -225,21 +225,21 @@ jobs:
           mkdir -p distribution/doc
         working-directory: toolbox
 
-      - name: Unzip files Windows
+      - name: Extract files Windows
         if: ${{ matrix.target == 'windows'}}
         run: |
-          unzip "cbridge_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d cbridge
-          unzip "cbuild_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d cbuild
-          unzip "cbuild2cmake_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d cbuild2cmake
-          unzip "cpackget_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d cpackget
-          unzip "packchk*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d packchk
-          unzip "svdconv-*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d svdconv
-          unzip "vidx2pidx_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d vidx2pidx
-          unzip projmgr.zip -d projmgr
+          "${SYSTEMROOT}/System32/tar.exe" -xf cbridge_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C cbridge
+          "${SYSTEMROOT}/System32/tar.exe" -xf cbuild_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C cbuild
+          "${SYSTEMROOT}/System32/tar.exe" -xf cbuild2cmake_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C cbuild2cmake
+          "${SYSTEMROOT}/System32/tar.exe" -xf cpackget_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C cpackget
+          "${SYSTEMROOT}/System32/tar.exe" -xf packchk*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -C packchk
+          "${SYSTEMROOT}/System32/tar.exe" -xf svdconv-*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -C svdconv
+          "${SYSTEMROOT}/System32/tar.exe" -xf vidx2pidx_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C vidx2pidx
+          "${SYSTEMROOT}/System32/tar.exe" -xf "projmgr.zip" -C projmgr
           ./cbuild_install.sh -x buildmgr
         working-directory: toolbox
 
-      - name: Unzip files Linux or Darwin
+      - name: Extract files Linux or Darwin
         if: ${{ matrix.target == 'linux' || matrix.target == 'darwin'}}
         run: |
           tar -xvf cbridge_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.tar.gz" -C cbridge
@@ -253,19 +253,20 @@ jobs:
           sudo chmod +x ./cbuild_install.sh && ./cbuild_install.sh -x buildmgr
         working-directory: toolbox
 
-      - name: Unzip files Windows & amd64
+      - name: Extract files Windows & amd64
         if: ${{ matrix.target == 'windows' }}
         run: |
-          unzip "cbridge_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "cbridge_${TOOLBOX_ARCH}"
-          unzip "cbuild_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "cbuild_${TOOLBOX_ARCH}"
-          unzip "cbuild2cmake_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "cbuild2cmake_${TOOLBOX_ARCH}"
-          unzip "cpackget_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "cpackget_${TOOLBOX_ARCH}"
-          unzip "packchk*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d "packchk_${TOOLBOX_ARCH}"
-          unzip "svdconv-*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d "svdconv_${TOOLBOX_ARCH}"
-          unzip "vidx2pidx_*_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -d "vidx2pidx_${TOOLBOX_ARCH}"
+          mkdir -p "cbridge_${TOOLBOX_ARCH}" "cbuild_${TOOLBOX_ARCH}" "cbuild2cmake_${TOOLBOX_ARCH}" "cpackget_${TOOLBOX_ARCH}" "packchk_${TOOLBOX_ARCH}" "svdconv_${TOOLBOX_ARCH}" "vidx2pidx_${TOOLBOX_ARCH}"
+          "${SYSTEMROOT}/System32/tar.exe" -xf cbridge_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C "cbridge_${TOOLBOX_ARCH}"
+          "${SYSTEMROOT}/System32/tar.exe" -xf cbuild_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C "cbuild_${TOOLBOX_ARCH}"
+          "${SYSTEMROOT}/System32/tar.exe" -xf cbuild2cmake_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C "cbuild2cmake_${TOOLBOX_ARCH}"
+          "${SYSTEMROOT}/System32/tar.exe" -xf cpackget_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C "cpackget_${TOOLBOX_ARCH}"
+          "${SYSTEMROOT}/System32/tar.exe" -xf packchk*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -C "packchk_${TOOLBOX_ARCH}"
+          "${SYSTEMROOT}/System32/tar.exe" -xf svdconv-*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -C "svdconv_${TOOLBOX_ARCH}"
+          "${SYSTEMROOT}/System32/tar.exe" -xf vidx2pidx_*"_${TOOLBOX_TARGET}_${TOOLBOX_ARCH}.zip" -C "vidx2pidx_${TOOLBOX_ARCH}"
         working-directory: toolbox
 
-      - name: Unzip files Linux Darwin & amd64
+      - name: Extract files Linux Darwin & amd64
         if: ${{ (matrix.target == 'linux' || matrix.target == 'darwin')}}
         run: |
           mkdir -p "projmgr_${TOOLBOX_ARCH}"
@@ -468,11 +469,12 @@ jobs:
         run: |
           mkdir -p toolbox
 
-      - name: unzip cmsis-toolbox windows archive
+      - name: Extract cmsis-toolbox windows archive
         if: ${{ startsWith(matrix.config.os, 'windows') }}
-        run: unzip "archive/cmsis-toolbox-${TOOLBOX_PLATFORM}.zip" -d toolbox
+        run: |
+          "${SYSTEMROOT}/System32/tar.exe" -xf "archive/cmsis-toolbox-${TOOLBOX_PLATFORM}.zip" -C toolbox
 
-      - name: unzip cmsis-toolbox macos/linux archive
+      - name: Extract cmsis-toolbox macos/linux archive
         if: ${{ startsWith(matrix.config.os, 'macos') || startsWith(matrix.config.os, 'ubuntu') }}
         run: tar -xvf "archive/cmsis-toolbox-${TOOLBOX_PLATFORM}.tar.gz" -C toolbox
 
@@ -597,7 +599,8 @@ jobs:
       - name: Extract cmsis toolbox Windows
         if: ${{ matrix.target == 'windows' }}
         run: |
-          unzip "cmsis-toolbox/cmsis-toolbox-${TOOLBOX_PLATFORM}.zip" -d cmsis-toolbox_tmp
+          mkdir -p cmsis-toolbox_tmp
+          "${SYSTEMROOT}/System32/tar.exe" -xf "cmsis-toolbox/cmsis-toolbox-${TOOLBOX_PLATFORM}.zip" -C cmsis-toolbox_tmp
           cp -r "cmsis-toolbox_tmp/cmsis-toolbox-${TOOLBOX_PLATFORM}/." cmsis-toolbox/
           rm -rf cmsis-toolbox_tmp
 
