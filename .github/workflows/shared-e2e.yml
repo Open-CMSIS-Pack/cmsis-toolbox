@@ -277,7 +277,7 @@ jobs:
           gh run download -D "packchk-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" "$NIGHTLY_RUN_ID" -n "packchk-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" -R Open-CMSIS-Pack/devtools
           gh run download -D "svdconv-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" "$NIGHTLY_RUN_ID" -n "svdconv-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}" -R Open-CMSIS-Pack/devtools
 
-      - name: Unzip files
+      - name: Extract files
         shell: bash
         run: |
           mkdir -p packchk
@@ -288,8 +288,8 @@ jobs:
             tar -xvf "${packchk_dir}/packchk-"*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.tbz2" -C packchk
             tar -xvf "${svdconv_dir}/svdconv-"*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.tbz2" -C svdconv
           elif [[ "$RUNNER_OS" == "Windows" ]]; then
-            unzip "${packchk_dir}/packchk-*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d packchk
-            unzip "${svdconv_dir}/svdconv-*-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -d svdconv
+            "${SYSTEMROOT}/System32/tar.exe" -xf "${packchk_dir}/packchk-"*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -C packchk
+            "${SYSTEMROOT}/System32/tar.exe" -xf "${svdconv_dir}/svdconv-"*"-${TOOLBOX_TARGET}-${TOOLBOX_ARCH}.zip" -C svdconv
           fi
 
       - name: Checkout Open-CMSIS-PACK/devtools repo

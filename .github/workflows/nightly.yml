@@ -150,7 +150,7 @@ jobs:
           tag: "2.14.1-test-reference"
           fileName: "cmsis-toolbox-linux-amd64.zip"
 
-      - name: Unzip Reference cmsis-toolbox
+      - name: Extract Reference cmsis-toolbox
         shell: bash
         run: |
           mkdir -p cmsis-toolbox-reference
