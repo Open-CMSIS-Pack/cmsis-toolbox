@@ -1896,13 +1896,47 @@ This example uses multiple projects but with additional controls.
 
 Keyword          | Used in files                    | Description
 :----------------|:---------------------------------|:------------------------------------
-`groups:`        | `*.cproject.yml`, `*.clayer.yml` | Start of a list that adds [source groups and files](#source-file-management) to a project or layer.
+`groups:`        | `*.cproject.yml`, `*.clayer.yml`, `*.cgen.yml` | List of [source groups](#groups) and files.
 `layers:`        | `*.cproject.yml`                 | Start of a list that adds software layers to a project.
-`components:`    | `*.cproject.yml`, `*.clayer.yml` | Start of a list that adds software components to a project or layer.
+`components:`    | `*.cproject.yml`, `*.clayer.yml`, `*.cgen.yml` | List of [software components](#components).
+
+### `build-scope:`
+
+Use `build-scope: include` to compile the source files of a [group](#groups) or [component](#components).
+Use `build-scope: exclude` to skip its C, C++, and assembly sources while keeping headers, include paths, defines, and other non-source files available.
+
+The defaults depend on where the entry is defined and on the [output type](#output).
+
+Entry | Executable | Library
+:-----|:-----------|:-------
+Top-level group in `*.cproject.yml` or `*.clayer.yml` | `include` | `include`
+Component in `*.cproject.yml` or `*.clayer.yml` | `include` | `exclude`
+Top-level group or component in a [generator import file](YML-CBuild-Format.md#generator-import-file) (`*.cgen.yml`) | `include` | `exclude`
+
+A nested group inherits its parent's scope. A top-level group or component in `*.cgen.yml` inherits the scope of the [component that starts the generator](build-operation.md#generator-start-via-component) if that component specifies one. An explicit `build-scope:` on the group or component overrides the inherited value.
+
+For example, an application that links a prebuilt driver library can exclude the driver sources and still compile a board-specific adapter.
+
+```yml
+project:
+  groups:
+    - group: Drivers
+      build-scope: exclude
+      add-path:
+        - ./Drivers/Include
+      files:
+        - file: ./Drivers/Include/driver.h
+        - file: ./Drivers/driver.c
+      groups:
+        - group: Board adapter
+          build-scope: include
+          files:
+            - file: ./Board/adapter.c
+```
 
 ### `groups:`
 
-The `groups:` keyword specifies a list that adds [source groups and files](#source-file-management) to a project or layer:
+The `groups:` keyword lists [source groups and files](#source-file-management) in a project, software layer, or [generator import file](YML-CBuild-Format.md#generator-import-file).
 
 `groups:`                                                       |              | Content
 :---------------------------------------------------------------|:-------------|:------------------------------------
@@ -1925,6 +1959,7 @@ The `groups:` keyword specifies a list that adds [source groups and files](#sour
 &nbsp;&nbsp;&nbsp; [`misc:`](#misc)                             |   Optional   | Literal tool-specific controls.
 &nbsp;&nbsp;&nbsp; [`groups:`](#groups)                         |   Optional   | Start a nested list of groups.
 &nbsp;&nbsp;&nbsp; [`files:`](#files)                           |   Optional   | Start a list of files.
+&nbsp;&nbsp;&nbsp; [`build-scope:`](#build-scope)               |   Optional   | Control compilation of the group's source files. Nested groups inherit this setting.
 
 **Example:**
 
@@ -2105,7 +2140,7 @@ When combined with [`variables:`](#variables) it is possible to define the requi
 
 ### `components:`
 
-Add software components to a project or a software layer. Used in `*.cproject.yml` and `*.clayer.yml` files.
+The `components:` keyword lists software components in a project, software layer, or [generator import file](YML-CBuild-Format.md#generator-import-file).
 
 `components:`                                                   |              | Content
 :---------------------------------------------------------------|:-------------|:------------------------------------
@@ -2126,7 +2161,7 @@ Add software components to a project or a software layer. Used in `*.cproject.ym
 &nbsp;&nbsp;&nbsp; [`del-path:`](#del-path)                     |   Optional   | Remove specific include file paths.
 &nbsp;&nbsp;&nbsp; [`misc:`](#misc)                             |   Optional   | Literal tool-specific controls.
 &nbsp;&nbsp;&nbsp; [`instances:`](#instances)                   |   Optional   | Add multiple instances of component configuration files (default: 1)
-&nbsp;&nbsp;&nbsp; `build-scope:`                               |   Optional   | Control inclusion of component source files.<br>(default: `include` for executable builds, `exclude` for library builds)
+&nbsp;&nbsp;&nbsp; [`build-scope:`](#build-scope)               |   Optional   | Control compilation of component source files and the scope of generated groups and components.
 
 **Example:**
 

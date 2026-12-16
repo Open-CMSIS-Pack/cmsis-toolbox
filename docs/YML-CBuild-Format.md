@@ -592,6 +592,7 @@ Keyword          | Description
 `groups:`                                                      | Content
 :--------------------------------------------------------------|:------------------------------------
 `- group:`                                                     | Name of the group.
+&nbsp;&nbsp;&nbsp; [`build-scope:`](YML-Input-Format.md#build-scope) | Source selection for the group, when specified. With `exclude`, the `files:` list omits source files.
 &nbsp;&nbsp;&nbsp; [`optimize:`](YML-Input-Format.md#optimize) | Optimize level for code generation.
 &nbsp;&nbsp;&nbsp; [`debug:`](YML-Input-Format.md#debug)       | Generation of debug information.
 &nbsp;&nbsp;&nbsp; [`warnings:`](YML-Input-Format.md#warnings) | Control generation of compiler diagnostics.
@@ -632,6 +633,7 @@ Keyword          | Description
 &nbsp;&nbsp;&nbsp; [`condition:`](https://open-cmsis-pack.github.io/Open-CMSIS-Pack-Spec/main/html/pdsc_conditions_pg.html#element_condition) | Reference to the condition ID of the software pack that triggered the inclusion of this component.
 &nbsp;&nbsp;&nbsp; `from-pack:`                                | Pack that defines this component.
 &nbsp;&nbsp;&nbsp; `selected-by:`                              | The original component name used in `cproject/clayer.YML`.
+&nbsp;&nbsp;&nbsp; [`build-scope:`](YML-Input-Format.md#build-scope) | Source selection for the component, when specified. With `exclude`, the `files:` list omits source files.
 &nbsp;&nbsp;&nbsp; [`optimize:`](YML-Input-Format.md#optimize) | Optimize level for code generation.
 &nbsp;&nbsp;&nbsp; [`debug:`](YML-Input-Format.md#debug)       | Generation of debug information.
 &nbsp;&nbsp;&nbsp; [`warnings:`](YML-Input-Format.md#warnings) | Control generation of compiler diagnostics.
@@ -829,7 +831,23 @@ build-gen-idx:
 
 ## Generator Import File
 
-The `*.cgen.yml` file lists the generated *csolution project* part and starts with the node `generator-import:`. It is defined similarly to a [Software Layer](build-overview.md#software-layers) additional parameters, files, and components that are included in the project.
+The `*.cgen.yml` file describes the files, components, and settings that a generator adds to a project. Its root node is `generator-import:`.
+
+A generator can set [`build-scope:`](YML-Input-Format.md#build-scope) on each `group:` and `component:`. If a top-level entry omits the key, `csolution` uses the scope of the [generator start component](build-operation.md#generator-start-via-component). If neither specifies a scope, `csolution` includes generated sources in executables and excludes them from libraries.
+
+For example, this import includes a generated driver in a library and leaves the startup code to the application.
+
+```yml
+generator-import:
+  groups:
+    - group: Drivers
+      build-scope: include
+      files:
+        - file: ./Generated/driver.c
+  components:
+    - component: Device:Startup
+      build-scope: exclude
+```
 
 ### File Structure of `*.cgen.yml`
 
