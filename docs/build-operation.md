@@ -349,6 +349,10 @@ A [`<component>`](https://open-cmsis-pack.github.io/Open-CMSIS-Pack-Spec/main/ht
 !!! Note
     No `<generator>` element in the *.PDSC file is required when the [Global Generator Registry File](#global-generator-registry-file) is used. The `generator="id"` attribute of the `<component>` element in the `*.PDSC` file is the reference to the `- id:` list node in the `global.generator.yml` file.
 
+When `csolution` reads a [generator import file](YML-CBuild-Format.md#generator-import-file), each top-level group or component inherits the [`build-scope:`](YML-Input-Format.md#build-scope) of the component that starts the generator unless the entry specifies its own scope.
+
+`csolution` resolves the scope separately for each build context without modifying `*.cgen.yml`. For example, Debug and Release can share the same [CubeMX import file](CubeMX.md#include-cubemx-sources-in-a-library) even if they specify different scopes for `Device:CubeMX`.
+
 ### Global Generator Registry File
 
 For generators with no `<generator>` element in the *.PDSC file, the `global.generator.yml` in the CMSIS-Toolbox `./etc` directory contains is used. The `generator:` node in this YAML file registers the supported generators with the following keys:

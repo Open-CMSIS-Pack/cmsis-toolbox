@@ -507,11 +507,13 @@ with an existing secure image.
 
 A library is a collection of pre-build source code that is stored in a single archive file. A library is typically used by many applications and is compiled for a series of devices that share the same processor. It uses fixed compiler options and does not expose source code. It keeps projects smaller and reduces build time by avoiding repeated compilation of the same sources.
 
-A library may use APIs from other software components. In this case, you typically want to use the component header files, but exclude the component source files from the generated library archive. The `build-scope:` attribute of a [`component:`](YML-Input-Format.md#components) to controls whether component source files are compiled as part of the current build (default: `include` for image builds, `exclude` for library builds).
+By default, a library compiles the source files in project and software layer groups. It can use headers from software components and [generator imports](YML-CBuild-Format.md#generator-import-file) without compiling their sources into the archive.
+
+Set [`build-scope: include`](YML-Input-Format.md#build-scope) on a component to compile its sources into the library, as shown for RTX below. To include generated sources, set it on the [component that starts the generator](build-operation.md#generator-start-via-component). Use `build-scope: exclude` on a group if the application already supplies its implementation.
 
 **Example:**
 
-The `Library.csolution.yml` file selects the toolchain (`compiler: AC6`), the target processor and a the build options.
+The `Library.csolution.yml` file selects the toolchain (`compiler: AC6`), the target processor and the build options.
 The related `Library.cproject.yml` file sets the output to a library archive (`output: type: lib`), declares the required packs/components, and lists the source files that are compiled into the library.
 
 `Library.csolution.yml` file:

@@ -167,6 +167,23 @@ generator-import:
         - file: ./STM32CubeMX/Middlewares/ThirdPartyLibrary/src/library_asm.s
 ```
 
+### Include CubeMX sources in a library
+
+By default, a library can use the CubeMX headers, include paths, and defines without compiling the generated sources. To include these sources in the library, set [`build-scope: include`](YML-Input-Format.md#build-scope) on `Device:CubeMX` in the project or layer that selects it.
+
+```yml
+project:
+  output:
+    type: lib
+  components:
+    - component: Device:CubeMX
+      build-scope: include
+```
+
+The groups in `CubeMX.cgen.yml` above have no `build-scope:` of their own. When `csolution` reads the file, they [inherit the scope of `Device:CubeMX`](build-operation.md#generator-start-via-component) for the current build context. Changing this setting does not require editing the import file or rerunning CubeMX.
+
+The library now compiles the startup and application sources in the `CubeMX` group as well as the HAL driver and third-party sources. If an executable links this library and imports the same sources, set `build-scope: exclude` on `Device:CubeMX` in the executable project to avoid compiling them twice.
+
 ## Adding an RTOS
 
 Many applications require an RTOS kernel. By default, CubeMX implements interrupt functions for all Cortex-M exception handlers. However, some exception handlers are typically required for the RTOS kernel execution.
