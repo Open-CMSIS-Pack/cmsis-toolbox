@@ -1028,7 +1028,7 @@ Options:
   -a  --all                Generate both CSV and CTF files
       --type sel [...]     Filter output for specific packet types; repeat to select multiple types (default: all packet types)
       --stream sel [...]   Filter output for specific streams; repeat to select multiple streams (default: all streams)
-      --instructions mode  Select ETM instruction trace output: pc or packets (default: pc)
+      --instructions mode  Select instruction trace output: decoded or packets (default: decoded)
   -c, --channel arg        Specify <channel> to decode; repeat to decode multiple channels
                            (default: process all channels for specified solution sets in trace-dir)
   -t, --target arg         Specify <solution-set> (default: process all solution sets in trace-dir)
@@ -1061,19 +1061,19 @@ ctrace .trace --all --type dwt event
 
 ### `--instructions` option
 
-The `--instructions` option selects the ETM instruction trace output mode for CSV output. It requires `--csv` or `--all` and does not change ITM/DWT decoding.
+The `--instructions` option selects how instruction trace is written to CSV. It requires `--csv` or `--all` and does not change ITM/DWT decoding. The following modes apply to ETM trace.
 
-Mode             | Output
-:----------------|:------------------------------------
-`pc` (default)   | One instruction PC per record, plus events and status.
-`packets`        | ETM protocol packets, parser status, and diagnostics.
+Mode                | Output
+:-------------------|:------------------------------------
+`decoded` (default) | One record per decoded instruction, plus events and status.
+`packets`           | ETM protocol packets, parser status, and diagnostics.
 
-`pc` mode requires code images in ELF or HEX format for each selected ETM trace source. Images are listed in `ctrace-images:`. If a selected source has no listed images, `ctrace` exits with an error. If an instruction address is outside that source's images, `ctrace` inserts a decode warning and recovers at the next possible instruction address.
+For `decoded` mode, each selected ETM trace source requires code images in ELF or HEX format. Images are listed in `ctrace-images:`. If a selected source has no listed images, `ctrace` exits with an error. If an instruction address is outside that source's images, `ctrace` inserts a decode warning and recovers at the next possible instruction address.
 
 **Examples:**
 
 ```bash
-ctrace .trace --csv
+ctrace .trace --csv --instructions decoded
 ctrace .trace --csv --channel TB --instructions packets
 ```
 
@@ -1182,9 +1182,9 @@ Value | State    | Meaning
 
 #### Instruction Records
 
-For decoded instruction records in `pc` mode, `packet` is empty.
+In `decoded` mode, `packet` is empty for instruction records. This record format is also intended for future MTB support.
 
-In `pc` mode, `value` encodes the following execution state:
+For instruction records, `value` encodes the following execution state:
 
 `value` | Meaning
 :-------|:------------------------------------
