@@ -1182,6 +1182,8 @@ Value | State    | Meaning
 
 #### Instruction Records
 
+For decoded instruction records in `pc` mode, `packet` is empty.
+
 In `pc` mode, `value` encodes the following execution state:
 
 `value` | Meaning
