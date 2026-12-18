@@ -1028,7 +1028,7 @@ Options:
   -a  --all                Generate both CSV and CTF files
       --type sel [...]     Filter output for specific packet types; repeat to select multiple types (default: all packet types)
       --stream sel [...]   Filter output for specific streams; repeat to select multiple streams (default: all streams)
-      --instructions mode  Select ETM instruction trace output: pc, ranges, or packets (default: pc)
+      --instructions mode  Select instruction trace output: decoded or packets (default: decoded)
   -c, --channel arg        Specify <channel> to decode; repeat to decode multiple channels
                            (default: process all channels for specified solution sets in trace-dir)
   -t, --target arg         Specify <solution-set> (default: process all solution sets in trace-dir)
@@ -1061,23 +1061,19 @@ ctrace .trace --all --type dwt event
 
 ### `--instructions` option
 
-The `--instructions` option selects the ETM instruction trace output mode for CSV output. It requires `--csv` or `--all` and does not change ITM/DWT decoding.
+The `--instructions` option selects how instruction trace is written to CSV. It requires `--csv` or `--all` and does not change ITM/DWT decoding. The following modes apply to ETM trace.
 
-Mode             | Output
-:----------------|:------------------------------------
-`pc` (default)   | One instruction PC per record, plus events and status.
-`ranges`         | OpenCSD generic instruction ranges, events, and status.
-`packets`        | ETM protocol packets, parser status, and diagnostics.
+Mode                | Output
+:-------------------|:------------------------------------
+`decoded` (default) | One record per decoded instruction, plus events and status.
+`packets`           | ETM protocol packets, parser status, and diagnostics.
 
-!!! Note
-    ToDo: Decide whether to drop `ranges` from the first implementation.
-
-`pc` and `ranges` modes require code images in ELF or HEX format for each selected ETM trace source. Images are listed in `ctrace-images:`. If a selected source has no listed images, `ctrace` exits with an error. If an instruction address is outside that source's images, `ctrace` inserts a decode warning and recovers at the next possible instruction address.
+For `decoded` mode, each selected ETM trace source requires code images in ELF or HEX format. Images are listed in `ctrace-images:`. If a selected source has no listed images, `ctrace` exits with an error. If an instruction address is outside that source's images, `ctrace` inserts a decode warning and recovers at the next possible instruction address.
 
 **Examples:**
 
 ```bash
-ctrace .trace --csv
+ctrace .trace --csv --instructions decoded
 ctrace .trace --csv --channel TB --instructions packets
 ```
 
@@ -1096,9 +1092,9 @@ Column         | Description
 `type`         | Trace output type: `itm`, `dwt`, `event`, `pmu`, `exception`, `pcsample`, `global_ts`, `overflow`, `error`, `etmv3`, `etmv4`, `trigger`.
 `packet`       | Single [packet type](#packet) within the protocol selected by `type`. Supported for `etmv3` and `etmv4`.
 `index`        | Index determined by `type` and `packet`. See the descriptions below.
-`value`        | Value in hexadecimal form. For packet type `exception` state transition: `0x1` enter, `0x2` exit, `0x3` return. Execution state for instruction records. Instruction count for instruction range records.
-`pc`           | Program counter for packet types `dwt` and `pcsample` and for instruction trace. Start address for instruction ranges.
-`address`      | Data address for packet type `dwt`. Exclusive end address for instruction ranges.
+`value`        | Value in hexadecimal form. For packet type `exception` state transition: `0x1` enter, `0x2` exit, `0x3` return. Execution state for instruction records.
+`pc`           | Program counter for packet types `dwt` and `pcsample` and for instruction trace.
+`address`      | Data address for packet type `dwt`.
 `opcode`       | Instruction encoding from the code image for individual instruction records.
 `note`         | Additional details, including error notifications and trigger origin.
 
@@ -1186,7 +1182,9 @@ Value | State    | Meaning
 
 #### Instruction Records
 
-In `pc` mode, `value` encodes the following execution state:
+In `decoded` mode, `packet` is empty for instruction records. This record format is also intended for future MTB support.
+
+For instruction records, `value` encodes the following execution state:
 
 `value` | Meaning
 :-------|:------------------------------------
