@@ -115,6 +115,10 @@
     <li class="toctree-l2"><a class="reference internal" href="#introduction">Introduction</a>
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#simple-project">Simple Project</a>
+        <ul>
+    <li class="toctree-l3"><a class="reference internal" href="#include-cubemx-sources-in-a-library">Include CubeMX sources in a library</a>
+    </li>
+        </ul>
     </li>
     <li class="toctree-l2"><a class="reference internal" href="#adding-an-rtos">Adding an RTOS</a>
         <ul>
@@ -356,6 +360,17 @@ CubeMX (Global Registered Generator)    # generator name
         - file: ./STM32CubeMX/Middlewares/ThirdPartyLibrary/src/library.c
         - file: ./STM32CubeMX/Middlewares/ThirdPartyLibrary/src/library_asm.s
 </code></pre>
+<h3 id="include-cubemx-sources-in-a-library">Include CubeMX sources in a library</h3>
+<p>By default, a library can use the CubeMX headers, include paths, and defines without compiling the generated sources. To include these sources in the library, set <a href="../YML-Input-Format/#build-scope"><code>build-scope: include</code></a> on <code>Device:CubeMX</code> in the project or layer that selects it.</p>
+<pre><code class="language-yml">project:
+  output:
+    type: lib
+  components:
+    - component: Device:CubeMX
+      build-scope: include
+</code></pre>
+<p>The groups in <code>CubeMX.cgen.yml</code> above have no <code>build-scope:</code> of their own. When <code>csolution</code> reads the file, they <a href="../build-operation/#generator-start-via-component">inherit the scope of <code>Device:CubeMX</code></a> for the current build context. Changing this setting does not require editing the import file or rerunning CubeMX.</p>
+<p>The library now compiles the startup and application sources in the <code>CubeMX</code> group as well as the HAL driver and third-party sources. If an executable links this library and imports the same sources, set <code>build-scope: exclude</code> on <code>Device:CubeMX</code> in the executable project to avoid compiling them twice.</p>
 <h2 id="adding-an-rtos">Adding an RTOS</h2>
 <p>Many applications require an RTOS kernel. By default, CubeMX implements interrupt functions for all Cortex-M exception handlers. However, some exception handlers are typically required for the RTOS kernel execution.</p>
 <p>Adding an RTOS kernel requires these steps:</p>

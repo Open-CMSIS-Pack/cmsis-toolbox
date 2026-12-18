@@ -684,6 +684,8 @@ add_custom_command(OUTPUT ${OUTPUT} DEPENDS ${INPUT}
 <p class="admonition-title">Note</p>
 <p>No <code>&lt;generator&gt;</code> element in the *.PDSC file is required when the <a href="#global-generator-registry-file">Global Generator Registry File</a> is used. The <code>generator="id"</code> attribute of the <code>&lt;component&gt;</code> element in the <code>*.PDSC</code> file is the reference to the <code>- id:</code> list node in the <code>global.generator.yml</code> file.</p>
 </div>
+<p>When <code>csolution</code> reads a <a href="../YML-CBuild-Format/#generator-import-file">generator import file</a>, each top-level group or component inherits the <a href="../YML-Input-Format/#build-scope"><code>build-scope:</code></a> of the component that starts the generator unless the entry specifies its own scope.</p>
+<p><code>csolution</code> resolves the scope separately for each build context without modifying <code>*.cgen.yml</code>. For example, Debug and Release can share the same <a href="../CubeMX/#include-cubemx-sources-in-a-library">CubeMX import file</a> even if they specify different scopes for <code>Device:CubeMX</code>.</p>
 <h3 id="global-generator-registry-file">Global Generator Registry File</h3>
 <p>For generators with no <code>&lt;generator&gt;</code> element in the *.PDSC file, the <code>global.generator.yml</code> in the CMSIS-Toolbox <code>./etc</code> directory contains is used. The <code>generator:</code> node in this YAML file registers the supported generators with the following keys:</p>
 <table>

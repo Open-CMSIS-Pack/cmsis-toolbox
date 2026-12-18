@@ -813,9 +813,10 @@ demonstrates this workflow and provides target sets for running the complete app
 with an existing secure image.</p>
 <h3 id="generate-library">Generate Library</h3>
 <p>A library is a collection of pre-build source code that is stored in a single archive file. A library is typically used by many applications and is compiled for a series of devices that share the same processor. It uses fixed compiler options and does not expose source code. It keeps projects smaller and reduces build time by avoiding repeated compilation of the same sources.</p>
-<p>A library may use APIs from other software components. In this case, you typically want to use the component header files, but exclude the component source files from the generated library archive. The <code>build-scope:</code> attribute of a <a href="../YML-Input-Format/#components"><code>component:</code></a> to controls whether component source files are compiled as part of the current build (default: <code>include</code> for image builds, <code>exclude</code> for library builds).</p>
+<p>By default, a library compiles the source files in project and software layer groups. It can use headers from software components and <a href="../YML-CBuild-Format/#generator-import-file">generator imports</a> without compiling their sources into the archive.</p>
+<p>Set <a href="../YML-Input-Format/#build-scope"><code>build-scope: include</code></a> on a component to compile its sources into the library, as shown for RTX below. To include generated sources, set it on the <a href="../build-operation/#generator-start-via-component">component that starts the generator</a>. Use <code>build-scope: exclude</code> on a group if the application already supplies its implementation.</p>
 <p><strong>Example:</strong></p>
-<p>The <code>Library.csolution.yml</code> file selects the toolchain (<code>compiler: AC6</code>), the target processor and a the build options.
+<p>The <code>Library.csolution.yml</code> file selects the toolchain (<code>compiler: AC6</code>), the target processor and the build options.
 The related <code>Library.cproject.yml</code> file sets the output to a library archive (<code>output: type: lib</code>), declares the required packs/components, and lists the source files that are compiled into the library.</p>
 <p><code>Library.csolution.yml</code> file:</p>
 <pre><code class="language-yml">solution:
