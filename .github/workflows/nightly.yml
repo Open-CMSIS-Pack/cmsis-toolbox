@@ -147,7 +147,7 @@ jobs:
         uses: robinraju/release-downloader@28fc21f50d76778e7023361aa1f863e717d3d56f # v1.13
         with:
           repository: Open-CMSIS-Pack/cmsis-toolbox
-          tag: "2.14.1-test-reference"
+          tag: "2.16.0-test-reference"
           fileName: "cmsis-toolbox-linux-amd64.zip"
 
       - name: Extract Reference cmsis-toolbox
